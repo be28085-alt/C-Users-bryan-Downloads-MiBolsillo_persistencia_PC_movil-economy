@@ -1,4 +1,4 @@
-// One authenticated live document reflows without replacing a controller or draft.
+// Prueba con navegador entradas adaptativas y comportamiento de PC y móvil.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

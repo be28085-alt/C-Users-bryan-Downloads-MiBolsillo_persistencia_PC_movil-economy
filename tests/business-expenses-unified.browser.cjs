@@ -1,3 +1,4 @@
+// Prueba con navegador egresos empresariales unificados y su persistencia.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

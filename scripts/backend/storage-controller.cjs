@@ -1,3 +1,4 @@
+// Controlador HTTP de lectura y escritura del almacén de la cuenta autenticada.
 'use strict';
 const { createHash } = require('node:crypto');
 const { allowedFields, sameToken } = require('../security-policy.cjs');

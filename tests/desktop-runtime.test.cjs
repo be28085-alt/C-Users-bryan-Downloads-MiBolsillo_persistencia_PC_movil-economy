@@ -1,3 +1,4 @@
+// Comprueba arranque, rutas y configuración del runtime local de escritorio.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

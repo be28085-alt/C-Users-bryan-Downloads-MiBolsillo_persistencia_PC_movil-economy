@@ -73,6 +73,19 @@ La regresión personal comprueba los formularios de movimientos, metas, aportes,
 
 ## Alcance y documentación
 
+Para aprender a registrar tus finanzas personales y operar Mi Negocio con ejemplos, consulta el [Manual de uso](docs/MANUAL_USUARIO.md).
+
+Las mediciones locales de fase 7 están en [Rendimiento](docs/RENDIMIENTO.md) y [Pruebas de carga](docs/PRUEBAS_CARGA.md). Los scripts `perf:*` requieren una salida bajo `tmp/` y crean únicamente bases/cuentas sintéticas locales. No son pruebas contra el hosting ni una garantía de capacidad de producción. Consulte la [auditoría de fase 7](docs/AUDITORIA_FASE_7.md).
+
+Para inspeccionar o planificar cambios de esquema sobre una base ficticia existente:
+
+```sh
+npm run db:inspect -- --db tmp/ensayo/synthetic.sqlite
+npm run db:migrations -- --db tmp/ensayo/synthetic.sqlite
+```
+
+El diagnóstico es de lectura y no publica registros. La herramienta de migraciones solo planifica por defecto; `--apply` admite exclusivamente copias aisladas bajo `tmp/`, conserva una instantánea previa y no se ejecuta al iniciar la aplicación. La fase 6 no aplica migraciones ni reparaciones a los datos reales. Consulte las guías de integridad y migraciones antes de usar estas herramientas.
+
 Mi Negocio incluye inventario, ventas, compras, contactos, cartera, gastos, empleados, producción, informes y facturación simulada. Los PDF y XML de facturación son de simulación; la integración DIAN, autenticación remota, sincronización entre equipos y nómina legal requieren trabajo adicional.
 
 Desde Inventario, «+ Producto» permite registrar una compra y crear sus productos y proveedores sin perder los datos del formulario. Informes reúne el historial de compras y el directorio de proveedores en «Compras y proveedores», y el directorio de clientes en «Ventas y clientes».
@@ -84,6 +97,12 @@ Los importes de Mi Negocio se muestran como `10.490.00 COP`, siempre con dos dec
 - [Estándares de código y herramientas de calidad](docs/ESTANDARES_CODIGO.md)
 - [Convenciones de desarrollo y revisión de cambios](docs/CONVENCIONES_DESARROLLO.md)
 - [Auditoría de calidad de fase 5](docs/AUDITORIA_FASE_5.md)
+- [Base de datos y límites de SQLite](docs/BASE_DE_DATOS.md)
+- [Modelo real y diccionario de datos](docs/MODELO_DATOS.md)
+- [Integridad financiera y diagnóstico](docs/INTEGRIDAD_FINANCIERA.md)
+- [Migraciones explícitas y recuperación](docs/MIGRACIONES.md)
+- [Ensayos de respaldo y restauración](docs/RESPALDOS_RECUPERACION.md)
+- [Auditoría de persistencia de fase 6](docs/AUDITORIA_FASE_6.md)
 - [Auditoría de arquitectura de fase 4](docs/AUDITORIA_FASE_4.md)
 - [Seguridad y pendientes operativos](docs/AUDITORIA_SEGURIDAD_FASE_3.md)
 - [Proyecto Android y preparación para Google Play](docs/ANDROID.md)

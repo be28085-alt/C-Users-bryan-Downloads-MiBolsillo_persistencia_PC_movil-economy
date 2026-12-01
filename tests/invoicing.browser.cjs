@@ -1,4 +1,4 @@
-// Optional real-browser suite. Uses Playwright from the project or PLAYWRIGHT_MODULE.
+// Prueba con navegador creación, visualización y exportación de facturas.
 // node tests/invoicing.browser.cjs
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

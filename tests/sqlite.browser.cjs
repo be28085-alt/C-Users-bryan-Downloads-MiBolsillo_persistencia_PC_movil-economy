@@ -1,4 +1,4 @@
-// Integration against the real local SQLite server; all records stay in tmp/.
+// Prueba con navegador persistencia SQLite, recarga y recuperación de conflictos.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

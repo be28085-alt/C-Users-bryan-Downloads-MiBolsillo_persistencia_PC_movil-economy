@@ -188,7 +188,7 @@
       }
     }
     for (const expense of state.gastosNegocio || []) {
-      if (expense.estado !== 'ANULADA') {
+      if (expense.estado !== 'ANULADA' && !expense.esCostoProduccion) {
         add(expense, (e) => ({
           type: 'EXPENSE',
           name: e.descripcion || 'Gasto empresarial',

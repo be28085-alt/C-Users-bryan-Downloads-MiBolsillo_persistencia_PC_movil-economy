@@ -1,3 +1,4 @@
+// Verifica comandos y reglas principales de finanzas personales.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

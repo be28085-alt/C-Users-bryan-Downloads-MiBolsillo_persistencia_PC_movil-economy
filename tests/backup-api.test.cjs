@@ -1,3 +1,4 @@
+// Verifica los endpoints HTTP de respaldo, restauración y eliminación protegida.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

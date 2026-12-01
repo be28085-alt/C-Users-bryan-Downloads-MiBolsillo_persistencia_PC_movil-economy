@@ -1,3 +1,4 @@
+// Comprueba operaciones y reintentos asincrónicos sobre el repositorio SQLite.
 'use strict';
 const test = require('node:test'),
   assert = require('node:assert/strict'),

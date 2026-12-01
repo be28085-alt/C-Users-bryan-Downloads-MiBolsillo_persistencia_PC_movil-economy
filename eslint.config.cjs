@@ -1,3 +1,4 @@
+// Configuración de ESLint de las fuentes propias y contextos Node/Playwright.
 'use strict';
 
 const js = require('@eslint/js');
@@ -33,6 +34,7 @@ const publicBrowserNames = [
   'Finanzas',
   'FinanzasCore',
   'FinanzasDates',
+  'FinanzasDecimal',
   'FinanzasDemoData',
   'FinanzasExportService',
   'FinanzasFormatters',
@@ -139,7 +141,7 @@ module.exports = [
   },
   {
     // Los callbacks de Playwright se serializan y ejecutan en el navegador.
-    files: ['tests/*.browser.cjs'],
+    files: ['tests/*.browser.cjs', 'scripts/performance/browser.cjs'],
     languageOptions: {
       globals: {
         ...globals.browser,

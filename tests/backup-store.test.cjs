@@ -1,3 +1,4 @@
+// Verifica creación, validación, restauración y metadatos de respaldos SQLite.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

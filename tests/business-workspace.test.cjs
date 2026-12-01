@@ -1,3 +1,4 @@
+// Verifica reglas y estructura del modelo del área de trabajo empresarial.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');

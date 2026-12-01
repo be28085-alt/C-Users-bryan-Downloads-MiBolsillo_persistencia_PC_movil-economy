@@ -1,3 +1,4 @@
+// Guarda y recupera el estado financiero mediante transacciones SQLite.
 'use strict';
 const { DatabaseSync } = require('node:sqlite');
 const { preparePrivateFile } = require('../private-files.cjs');

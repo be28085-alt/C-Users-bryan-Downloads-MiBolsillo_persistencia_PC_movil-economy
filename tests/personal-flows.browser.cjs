@@ -1,3 +1,4 @@
+// Prueba con navegador flujos personales equivalentes en escritorio y móvil.
 'use strict';
 // Actual forms, authenticated users and disk commits. All data stays under tmp/.
 const assert = require('node:assert/strict');

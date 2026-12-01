@@ -1,3 +1,4 @@
+// Prueba composición HTTP, persistencia SQLite y confirmación de escrituras.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,3 +1,4 @@
+// Calcula métricas internas de fuentes propias y compara complejidad entre revisiones.
 'use strict';
 
 const fs = require('node:fs');

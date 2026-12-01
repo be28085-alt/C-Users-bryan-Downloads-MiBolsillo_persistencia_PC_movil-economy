@@ -1,4 +1,4 @@
-// Unified inventory registration against an isolated SQLite database, on PC and mobile.
+// Prueba con navegador inventario unificado, movimientos y persistencia empresarial.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

@@ -1,3 +1,4 @@
+// Verifica migraciones de datos existentes hacia cuentas y su conservación.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

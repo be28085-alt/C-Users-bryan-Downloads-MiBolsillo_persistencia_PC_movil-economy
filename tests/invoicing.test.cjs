@@ -1,3 +1,4 @@
+// Verifica esquema, cálculos y validaciones del módulo de facturación.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

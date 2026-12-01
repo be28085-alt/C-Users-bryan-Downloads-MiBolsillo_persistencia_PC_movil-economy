@@ -28,7 +28,16 @@
   };
   const units = (v, scale = 2) => M.units(v ?? '0', scale);
   const decimal = M.decimal;
-  const number = (v, scale = 2) => Number(decimal(v, scale));
+  // El JSON conserva Number por compatibilidad, pero nunca se pierde una unidad
+  // de la escala del campo durante esa proyección de un resultado BigInt.
+  const number = (v, scale = 2) => {
+    const result = Number(decimal(v, scale));
+    const restored = result < 0 ? -M.units(-result, scale) : M.units(result, scale);
+    if (restored !== v) {
+      throw new Error('El importe o cantidad no conserva la precisión requerida.');
+    }
+    return result;
+  };
   const quantity = (v, positive = false) => {
     const q = units(v, 4);
     if ((positive && !q) || q > 10000000000000n) {
@@ -232,36 +241,98 @@
     }
     return result('productos', p);
   }
+  const trashCollections = [
+    'productos',
+    'clientes',
+    'proveedores',
+    'empleados',
+    'formulas',
+    'ordenesProduccion',
+  ];
+  /** Referencias vivas e históricas: la bitácora se conserva incluso al purgar un catálogo. */
+  function hasReferences(state, collection, record) {
+    const fields =
+      {
+        productos: ['productoId', 'materiaPrimaId', 'productId'],
+        clientes: ['clienteId', 'customerId'],
+        proveedores: ['proveedorId', 'supplierId'],
+        empleados: ['empleadoId'],
+        formulas: ['formulaId'],
+        ordenesProduccion: ['ordenProduccionId'],
+      }[collection] || [];
+    const contains = (value) =>
+      value &&
+      typeof value === 'object' &&
+      Object.entries(value).some(
+        ([key, child]) => (fields.includes(key) && child === record.id) || contains(child),
+      );
+    return (
+      (collection === 'productos' && Number(record.stock) !== 0) ||
+      window.BusinessSchema.collections.some((key) =>
+        (state[key] || []).some((row) => row !== record && contains(row)),
+      ) ||
+      (state.facturacion?.documents || []).some(contains)
+    );
+  }
   function archive(state, data) {
-    const allowed = ['productos', 'clientes', 'proveedores', 'empleados', 'formulas'];
-    if (!allowed.includes(data.collection)) throw new Error('No se puede eliminar esta colección.');
+    if (!trashCollections.includes(data.collection)) {
+      throw new Error('Esta colección no admite papelera.');
+    }
     const r = find(state, data.collection, data.id, true);
     revision(r, data);
-    const related =
-      data.collection === 'productos'
-        ? state.movimientosInventario.some((m) => m.productoId === r.id) ||
-          [...state.ventas, ...state.compras].some((d) =>
-            d.detalles?.some((l) => l.productoId === r.id),
-          ) ||
-          state.formulas.some(
-            (f) => f.productoId === r.id || f.ingredientes?.some((i) => i.materiaPrimaId === r.id),
-          )
-        : data.collection === 'clientes'
-          ? state.ventas.some((v) => v.clienteId === r.id)
-          : data.collection === 'proveedores'
-            ? [...state.compras, ...state.gastosNegocio].some((v) => v.proveedorId === r.id) ||
-              state.productos.some((p) => p.proveedorId === r.id)
-            : data.collection === 'empleados'
-              ? state.pagosEmpleado.some((p) => p.empleadoId === r.id)
-              : state.producciones.some((p) => p.formulaId === r.id);
-    // Archive catalog records with history; never break foreign keys or snapshots.
-    if (related) {
-      r.estado = 'ARCHIVADO';
-      r.revision = (r.revision || 0) + 1;
-      return result(data.collection, r, 'Archivado. Se conserva su historial y relaciones.');
+    if (
+      data.collection === 'ordenesProduccion' &&
+      !['BORRADOR', 'PENDIENTE', 'CANCELADA', 'ARCHIVADO'].includes(r.estado)
+    ) {
+      throw new Error('Cancela la orden antes de enviarla a la papelera.');
     }
-    state[data.collection] = state[data.collection].filter((x) => x.id !== r.id);
-    return result(data.collection, { id: r.id, deleted: true }, 'Registro eliminado.');
+    if (r.estado !== 'ARCHIVADO') r.estadoAnterior = r.estado;
+    r.estado = 'ARCHIVADO';
+    r.archivadoEn = new Date().toISOString();
+    r.revision = (r.revision || 0) + 1;
+    return result(data.collection, r, 'Enviado a la papelera. Su información se conserva.');
+  }
+  function restoreArchived(state, data) {
+    if (!trashCollections.includes(data.collection)) throw new Error('Colección no restaurable.');
+    const r = find(state, data.collection, data.id, true);
+    revision(r, data);
+    if (r.estado !== 'ARCHIVADO') throw new Error('El registro no está en la papelera.');
+    const fallback =
+      data.collection === 'productos'
+        ? 'DISPONIBLE'
+        : data.collection === 'ordenesProduccion'
+          ? 'BORRADOR'
+          : 'ACTIVO';
+    r.estado = r.estadoAnterior && r.estadoAnterior !== 'ARCHIVADO' ? r.estadoAnterior : fallback;
+    if (
+      data.collection === 'ordenesProduccion' &&
+      !['BORRADOR', 'PENDIENTE', 'CANCELADA'].includes(r.estado)
+    ) {
+      r.estado = 'BORRADOR';
+    }
+    delete r.estadoAnterior;
+    delete r.archivadoEn;
+    r.revision = (r.revision || 0) + 1;
+    return result(data.collection, r, 'Registro restaurado.');
+  }
+  function purgeArchived(state, data) {
+    if (!trashCollections.includes(data.collection) || data.confirmar !== true) {
+      throw new Error('Confirma la eliminación definitiva.');
+    }
+    const r = find(state, data.collection, data.id, true);
+    revision(r, data);
+    if (r.estado !== 'ARCHIVADO') throw new Error('Primero envía el registro a la papelera.');
+    if (hasReferences(state, data.collection, r)) {
+      throw new Error(
+        'No se puede eliminar definitivamente: tiene existencias o relaciones con el historial. Puedes conservarlo en la papelera o restaurarlo.',
+      );
+    }
+    state[data.collection] = state[data.collection].filter((row) => row.id !== r.id);
+    return result(
+      data.collection,
+      { id: r.id, deleted: true },
+      'Eliminado definitivamente del catálogo. La auditoría se conserva.',
+    );
   }
   function calculateLines(state, data, purchase = false) {
     return M.calculate(
@@ -467,6 +538,9 @@
   function movement(state, data, collection) {
     const old = data.id ? find(state, collection, data.id) : null;
     if (old) revision(old, data);
+    if (old?.esCostoProduccion) {
+      throw new Error('El costo del lote es histórico; registra sus pagos sin editarlo.');
+    }
     if (old?.estado === 'ANULADA') throw new Error('No puede editar un movimiento anulado.');
     const amount = money(data.monto, true),
       provider = data.proveedorId ? find(state, 'proveedores', data.proveedorId) : null;
@@ -512,7 +586,7 @@
     recalcBalances(state);
     return result(collection, r);
   }
-  function cancel(state, data) {
+  function cancel(state, data, internalProduction = false) {
     const collection = data.collection;
     if (
       !['ventas', 'compras', 'gastosNegocio', 'ingresosNegocio', 'pagosEmpleado'].includes(
@@ -522,6 +596,9 @@
       throw new Error('Anulación no permitida.');
     }
     const r = find(state, collection, data.id);
+    if (r.esCostoProduccion && !internalProduction) {
+      throw new Error('Revierte la producción para anular este costo capitalizado.');
+    }
     if (r.estado === 'ANULADA') return result(collection, r, 'El registro ya está anulado.');
     if (r.invoiceDocumentId) {
       throw new Error('Use una nota crédito en Facturación simulada para corregir esta venta.');
@@ -654,18 +731,35 @@
         materiaPrimaId: p.id,
         materiaPrimaNombre: p.nombre,
         cantidadRequerida: number(quantity(i.cantidadRequerida, true), 4),
+        desperdicioPorcentaje: number(units(i.desperdicioPorcentaje ?? 0)),
         unidadMedida: p.unidadMedida,
       };
     });
     const values = {
+      productionCostVersion: 1,
+      referencia: text(data.referencia),
+      categoria: text(data.categoria),
+      tiempoEstimado: text(data.tiempoEstimado),
+      unidadMedida: target.unidadMedida,
+      manoObra: window.BusinessProductionDomain.normalizeLabor(data.manoObra ?? old?.manoObra),
+      costosAdicionales: window.BusinessProductionDomain.normalizeExtras(
+        data.costosAdicionales ?? old?.costosAdicionales,
+      ),
+      precio: data.precio || old?.precio || { modalidad: 'COSTO', porcentaje: 0 },
       nombre: text(data.nombre, true),
       productoId: target.id,
       productoNombre: target.nombre,
       cantidadBase,
       ingredientes: ingredients,
       descripcion: text(data.descripcion),
-      estado: 'ACTIVO',
+      estado: data.estado === 'ARCHIVADO' ? 'ARCHIVADO' : 'ACTIVO',
     };
+    values.costoAnterior = old?.ultimoCostoEstimado ?? null;
+    values.ultimoCostoEstimado = window.BusinessProductionDomain.estimate(
+      state,
+      { ...values, negocioId: state.negocioActivoId },
+      cantidadBase,
+    ).costoTotal;
     if (old) {
       Object.assign(old, values, { revision: (old.revision || 0) + 1 });
       return result('formulas', old);
@@ -674,64 +768,30 @@
     state.formulas.push(f);
     return result('formulas', f);
   }
+  const productionCommands = window.BusinessProductionCommands.create({
+    find,
+    record,
+    stock,
+    result,
+    revision,
+    date,
+    text,
+    clone,
+    number,
+    units,
+    quantity,
+    decimal,
+    payment,
+    cancel,
+    recalcBalances,
+  });
   function production(state, data) {
-    const f = find(state, 'formulas', data.formulaId),
-      q = quantity(data.cantidad, true),
-      base = quantity(f.cantidadBase, true),
-      required = new Map();
-    for (const i of f.ingredientes) {
-      required.set(
-        i.materiaPrimaId,
-        (required.get(i.materiaPrimaId) || 0n) +
-          M.round(quantity(i.cantidadRequerida, true) * q, base),
-      );
-    }
-    if ([...required.values()].some((q) => !q)) {
-      throw new Error(
-        'La cantidad de producción es demasiado pequeña para la precisión de los insumos.',
-      );
-    }
-    const target = find(state, 'productos', f.productoId);
-    let total = 0n;
-    for (const [id, qty] of required) {
-      const p = find(state, 'productos', id);
-      if (quantity(p.stock) < qty) throw new Error(`Insumo insuficiente: ${p.nombre}.`);
-      total += M.round(qty * units(p.costoUnitario, 4), 1000000n);
-    }
-    const p = record(state, {
-      formulaId: f.id,
-      formulaNombre: f.nombre,
-      productoId: target.id,
-      productoNombre: target.nombre,
-      cantidadProducida: number(q, 4),
-      costoTotal: number(total),
-      costoUnitario: number(M.round(total * 1000000n, q), 4),
-      fecha: date(data.fecha),
-      estado: 'COMPLETADA',
-      notas: text(data.notas),
-      formulaSnapshot: clone(f),
-    });
-    state.producciones.unshift(p);
-    for (const [id, qty] of required) {
-      stock(
-        state,
-        find(state, 'productos', id),
-        -qty,
-        'SALIDA',
-        `Consumo ${f.nombre}`,
-        p.id,
-        p.fecha,
-      );
-    }
-    const old = quantity(target.stock);
-    target.costoUnitario = number(
-      M.round(old * units(target.costoUnitario, 4) + total * 1000000n, old + q),
-      4,
-    );
-    stock(state, target, q, 'PRODUCCION', f.nombre, p.id, p.fecha);
-    return result('producciones', p);
+    return productionCommands.produce(state, data);
   }
   const commands = {
+    ...productionCommands,
+    restoreArchived,
+    purgeArchived,
     saveReportPreferences(s, d) {
       const b = business(s, false);
       b.reportPreferences = window.BusinessReportPreferences.validate(d);
@@ -796,6 +856,14 @@
       );
     },
     payroll(s, d) {
+      if (d.gastoProduccionId) {
+        const expense = find(s, 'gastosNegocio', d.gastoProduccionId);
+        if (!expense.esCostoProduccion || expense.empleadoId !== d.empleadoId) {
+          throw new Error('Obligación de fabricación no válida para el trabajador.');
+        }
+        if (expense.estado === 'ANULADA') throw new Error('La obligación está anulada.');
+        return payment(s, 'pagosGasto', expense, d.monto, d.metodoPago, d.concepto, date(d.fecha));
+      }
       const e = find(s, 'empleados', d.empleadoId);
       if (e.estado !== 'ACTIVO') throw new Error('El empleado no está activo.');
       const p = record(s, {
@@ -858,6 +926,6 @@
       return result('negocios', { id: b.id, deleted: true });
     },
   };
-  window.BusinessCommands = { commands, business, clone, uuid };
+  window.BusinessCommands = { commands, business, clone, uuid, trashCollections, hasReferences };
   window.BusinessUtils = { today, uuid, money, quantity, decimal };
 })();

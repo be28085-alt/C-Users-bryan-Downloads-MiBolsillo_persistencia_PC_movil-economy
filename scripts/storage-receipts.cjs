@@ -1,4 +1,17 @@
+// Registra recibos de escrituras para reconocer reintentos sin duplicar operaciones.
 'use strict';
+// Solo sentencias, nunca resultados financieros. La clave débil liga su vida a
+// la conexión; todos los parámetros de propietario se vuelven a enlazar al usarla.
+const preparedByConnection = new WeakMap();
+function statement(db, name, sql) {
+  let statements = preparedByConnection.get(db);
+  if (!statements) {
+    statements = new Map();
+    preparedByConnection.set(db, statements);
+  }
+  if (!statements.has(name)) statements.set(name, db.prepare(sql));
+  return statements.get(name);
+}
 /**
  * @typedef {object} StorageReceipt
  * @property {string} operationId Identificador opaco de la intención del cliente.
@@ -25,9 +38,11 @@ function receipts(db, scope) {
   return {
     /** Busca solo en el scope autenticado; no interpreta la huella como credencial. */
     get(id) {
-      return db
-        .prepare('SELECT request_hash FROM storage_receipts WHERE scope=? AND operation_id=?')
-        .get(scope, id);
+      return statement(
+        db,
+        'read',
+        'SELECT request_hash FROM storage_receipts WHERE scope=? AND operation_id=?',
+      ).get(scope, id);
     },
     /**
      * @param {StorageReceipt|undefined} receipt Recibo opcional del PATCH confirmado.
@@ -36,10 +51,14 @@ function receipts(db, scope) {
      */
     remember(receipt) {
       if (!receipt) return;
-      db.prepare(
+      statement(
+        db,
+        'insert',
         'INSERT INTO storage_receipts(scope,operation_id,request_hash,created_at) VALUES(?,?,?,?)',
       ).run(scope, receipt.operationId, receipt.requestHash, Date.now());
-      db.prepare(
+      statement(
+        db,
+        'prune',
         'DELETE FROM storage_receipts WHERE scope=? AND rowid NOT IN (SELECT rowid FROM storage_receipts WHERE scope=? ORDER BY created_at DESC,rowid DESC LIMIT 5000)',
       ).run(scope, scope);
     },

@@ -1,3 +1,4 @@
+// Verifica alcance y configuración de lint, formato y métricas del proyecto.
 'use strict';
 
 const { test } = require('node:test');

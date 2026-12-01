@@ -18,6 +18,7 @@ La organización separa la aplicación web activa, sus pruebas y documentación 
 | Persistencia cliente | `src/storage/` | Normalización histórica, sobres, confirmación, unidades de trabajo personal/empresarial y transporte SQLite |
 | Comandos personales | `src/domains/personal/personalCommands.js` | Cambios en candidatos explícitos: movimientos, presupuesto, metas y deudas con sus relaciones |
 | Reglas personales | `src/domains/personal/` | Movimientos, presupuesto, metas y deudas |
+| Aritmética decimal compartida | `src/domains/shared/decimalMoney.js` | Cálculo puro con escala explícita, BigInt temporal y resultados JSON compatibles; se carga antes de los consumidores personales en ambas entradas |
 | Reglas empresariales | `src/domains/business/` | Comandos, inventario, productos, caja, métricas, modelos de lectura e informes |
 | Usuario | `src/domains/user/` | Datos y operaciones del perfil |
 | Facturación | `src/invoicing/` | Importes decimales, documentos simulados, repositorio, interfaz, PDF y XML |
@@ -50,6 +51,7 @@ El esquema `database/gestor_financiero.sql` se conserva como recurso independien
 | `scripts/security-policy.cjs`, `rate-limiter.cjs`, `security-audit.cjs`, `state-authorization.cjs` | Políticas, cuotas, eventos privados y autorización del estado. |
 | `scripts/financial-validation.cjs`, `storage-patch.cjs`, `storage-receipts.cjs` | Validación financiera, aplicación de operaciones y recibos idempotentes. |
 | `scripts/private-files.cjs`, `backup-store.cjs` | Permisos de archivos nuevos y snapshots/restauraciones privadas. |
+| `scripts/persistence/`, `scripts/inspect-data.cjs`, `scripts/migrate-schema.cjs` | Diagnóstico privado de lectura y migraciones administrativas explícitas sobre copias aisladas; no se importan al iniciar el servidor. |
 | `scripts/desktop-runtime.cjs`, `open-sqlite.cjs`, `migrate-account-data.cjs` | Integración local y herramientas administrativas compatibles; no migran datos por esta reorganización. |
 
 El servidor queda fuera de `src/`: no se incluye en el paquete web Android ni en recursos públicos. No crear directorios privados, secretos o repositorios SQL dentro de las carpetas estáticas.
@@ -114,3 +116,17 @@ La carpeta `qt_app/` tiene como destino predeterminado un lanzador de la aplicac
 Las suites `tests/*.browser.cjs` abren PC y móvil, verifican acciones y resultados y generan capturas o exportaciones en `tmp/`. Esos archivos son salidas de verificación, están ignorados por Git y no forman parte del código de la aplicación.
 
 Los documentos actuales son [la auditoría de Mi Negocio](MI_NEGOCIO_AUDITORIA.md) y [la guía de facturación simulada](FACTURACION_SIMULADA.md). `docs/historial/` conserva los informes y notas anteriores con un aviso visible: sus referencias, resultados de pruebas y pendientes corresponden a la revisión que describen. Para decidir qué archivo editar, use este mapa y los scripts declarados en los HTML actuales.
+
+
+## Receta y fabricación
+
+- `src/domains/business/productionCostDomain.js`: estimación decimal y validación compartida con servidor.
+- `src/domains/business/productionCommands.js`: órdenes, fabricación, reversión y aceptación explícita de precios, dentro de los comandos existentes.
+- `src/ui/views/business/businessProductionView.js`: formularios y consultas comunes a PC y móvil; `businessWorkspace.js` coordina la sección Receta y su navegación.
+- `tests/production-expansion.test.cjs`, `tests/production-expansion.browser.cjs`: casos ficticios y flujo autenticado con SQLite temporal.
+- [Informe de Receta](AMPLIACION_RECETA.md) y [manual](MANUAL_USUARIO.md): modelo, uso, reglas, verificación y límites.
+
+
+## Papelera de Mi Negocio
+
+El menú final se declara en `desktop.html`; móvil añade el panel en `mobile.html` y el acceso final en `src/utils/mobile.js`. `businessWorkspace.js` coordina los formularios y `businessWorkspaceScreens.js` muestra la búsqueda, filtro por tipo y acciones. Las reglas se comparten en `businessCommands.js`, con referencias históricas y confirmación del repositorio. Pruebas específicas: `tests/business-trash.test.cjs` y `tests/business-trash.browser.cjs` (`npm run test:trash:browser`).

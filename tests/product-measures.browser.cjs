@@ -1,4 +1,4 @@
-// Localized money and product units through both real interfaces and isolated SQLite.
+// Prueba con navegador unidades y medidas de productos empresariales.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

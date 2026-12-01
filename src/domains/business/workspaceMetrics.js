@@ -40,20 +40,33 @@
       window.FinanzasDates.esFechaISOValida(r.fecha) &&
       (!report.range.from || r.fecha >= report.range.from) &&
       (!report.range.to || r.fecha <= report.range.to);
+    // Índices efímeros de esta proyección: no sobreviven a la llamada ni cachean
+    // datos de otra cuenta/período. Cada compra se valida y acumula una sola vez.
+    const purchasesBySupplier = new Map();
+    const pendingBySupplier = new Map();
+    const supplierIds = new Set(model.suppliers.map((supplier) => supplier.id));
+    for (const purchase of model.purchases) {
+      if (!supplierIds.has(purchase.proveedorId)) continue;
+      if (!within(purchase)) continue;
+      const aggregate = purchasesBySupplier.get(purchase.proveedorId) || { total: 0n, last: '' };
+      aggregate.total += D.cents(purchase.total ?? 0);
+      if (purchase.fecha > aggregate.last) aggregate.last = purchase.fecha;
+      purchasesBySupplier.set(purchase.proveedorId, aggregate);
+    }
+    for (const payable of model.payables) {
+      if (!supplierIds.has(payable.proveedorId)) continue;
+      pendingBySupplier.set(
+        payable.proveedorId,
+        (pendingBySupplier.get(payable.proveedorId) || 0n) + D.cents(payable.saldoPendiente ?? 0),
+      );
+    }
     const suppliers = model.suppliers.map((s) => {
-      const purchases = model.purchases.filter((r) => r.proveedorId === s.id && within(r));
+      const purchases = purchasesBySupplier.get(s.id);
       return {
         ...s,
-        purchaseTotal: sum(purchases, 'total'),
-        pendingTotal: sum(
-          model.payables.filter((r) => r.proveedorId === s.id),
-          'saldoPendiente',
-        ),
-        lastPurchase:
-          purchases
-            .map((r) => r.fecha)
-            .sort()
-            .at(-1) || '',
+        purchaseTotal: D.decimal(purchases?.total || 0n),
+        pendingTotal: D.decimal(pendingBySupplier.get(s.id) || 0n),
+        lastPurchase: purchases?.last || '',
       };
     });
     const monthlyCash = report.monthly.map((month) => {
@@ -87,7 +100,7 @@
         'saldoPendiente',
       ),
       periodSales: model.sales.filter(within),
-      periodExpenses: model.expenses.filter(within),
+      periodExpenses: model.expenses.filter((r) => !r.esCostoProduccion && within(r)),
       periodCash: model.cash.movimientosCaja.filter((r) => within(r)),
     };
   }

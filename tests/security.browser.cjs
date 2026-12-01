@@ -1,3 +1,4 @@
+// Prueba con navegador aislamiento de cuentas, sesión, CSRF y rutas protegidas.
 'use strict';
 // Pruebas locales: cuentas ficticias, SQLite aislado y recursos externos bloqueados.
 const assert = require('node:assert/strict');

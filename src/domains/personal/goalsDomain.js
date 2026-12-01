@@ -47,7 +47,7 @@
       return metas.map((meta) => {
         const objetivo = Number(meta.montoObjetivo) || 0;
         const actual = Number(meta.montoActual) || 0;
-        const restante = Math.max(objetivo - actual, 0);
+        const restante = Math.max(window.FinanzasDecimal.sum([objetivo, -actual]), 0);
         const porcentaje = objetivo > 0 ? (actual / objetivo) * 100 : 0;
         return {
           ...meta,
@@ -68,7 +68,7 @@
      */
     registrarAporte(meta, monto, nota = '') {
       const valor = Math.abs(Number(monto) || 0);
-      const nuevoActual = (Number(meta.montoActual) || 0) + valor;
+      const nuevoActual = window.FinanzasDecimal.sum([Number(meta.montoActual) || 0, valor]);
       const aporte = {
         id: `ap-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         metaId: meta.id,

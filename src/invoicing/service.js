@@ -16,7 +16,16 @@
       ? window.obtenerFechaHoyISO()
       : new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
   const amount = (v) => M.units(v ?? '0');
-  const legacy = (v) => Number(M.decimal(v)); // Compatibility projection ONLY, never used for invoice arithmetic.
+  // Proyección compatible al JSON, sin convertir un entero escalado a otro valor.
+  // La aritmética del documento continúa en BigInt con sus escalas originales.
+  const legacy = (v, scale = 2) => {
+    const result = Number(M.decimal(v, scale));
+    const restored = result < 0 ? -M.units(-result, scale) : M.units(result, scale);
+    if (restored !== v) {
+      throw new Error('El importe o cantidad no conserva la precisión requerida.');
+    }
+    return result;
+  };
   const text = (v, max = 200) =>
     String(v ?? '')
       .trim()
@@ -422,7 +431,7 @@
           throw new Error('Stock insuficiente o producto archivado; no se registró la venta.');
         }
         const before = M.units(product.stock, 4);
-        product.stock = Number(M.decimal(before - qty, 4));
+        product.stock = legacy(before - qty, 4);
         product.revision = (product.revision || 0) + 1;
         state.movimientosInventario.push({
           id: `inv-${doc.id}-${id}`,
@@ -431,8 +440,8 @@
           productoId: id,
           productoNombre: product.nombre,
           tipo: 'SALIDA',
-          cantidad: Number(M.decimal(qty, 4)),
-          stockAnterior: Number(M.decimal(before, 4)),
+          cantidad: legacy(qty, 4),
+          stockAnterior: legacy(before, 4),
           stockPosterior: product.stock,
           motivo: doc.number,
           fecha: doc.date,
@@ -583,7 +592,7 @@
               4,
             ),
           );
-          product.stock = Number(M.decimal(before + qty, 4));
+          product.stock = legacy(before + qty, 4);
           product.revision = (product.revision || 0) + 1;
           state.movimientosInventario.push({
             id: `return-${doc.id}-${state.movimientosInventario.length}`,
@@ -593,7 +602,7 @@
             productoNombre: product.nombre,
             tipo: 'ENTRADA',
             cantidad: Number(line.quantity),
-            stockAnterior: Number(M.decimal(before, 4)),
+            stockAnterior: legacy(before, 4),
             stockPosterior: product.stock,
             motivo: `Anulación simulada ${original.number}`,
             fecha: doc.date,

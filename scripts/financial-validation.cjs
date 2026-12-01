@@ -1,3 +1,4 @@
+// Valida el esquema financiero completo antes de permitir escritura o restauración.
 'use strict';
 // Valida candidatos en el servidor; no normaliza ni reescribe datos financieros.
 const fs = require('node:fs');
@@ -37,6 +38,7 @@ const collections = [
   'movimientosInventario',
   'formulas',
   'producciones',
+  'ordenesProduccion',
   'devolucionesNegocio',
 ];
 const rootFields = new Set([
@@ -155,11 +157,12 @@ function date(value) {
 function amount(value, label, positive = false) {
   if (
     !['number', 'string'].includes(typeof value) ||
-    (typeof value === 'string' && !/^\d+(?:\.\d+)?$/.test(value)) ||
+    (typeof value === 'string' && (value.length > 128 || !/^\d+(?:\.\d+)?$/.test(value))) ||
     !Number.isFinite(Number(value)) ||
     Number(value) < 0 ||
     (positive && Number(value) <= 0) ||
-    Number(value) > MAX_AMOUNT
+    Number(value) > MAX_AMOUNT ||
+    (typeof value === 'string' && sharedSchemas().FinanzasDecimal.compare(value, MAX_AMOUNT) > 0)
   ) {
     fail(
       `Importe inválido en ${label}: debe ser ${positive ? 'positivo' : 'no negativo'} y finito.`,
@@ -213,9 +216,11 @@ function sharedSchemas() {
   const context = vm.createContext({ console });
   context.window = context;
   for (const file of [
+    'src/domains/shared/decimalMoney.js',
     'src/utils/dates.js',
     'src/invoicing/money.js',
     'src/domains/business/reportPreferences.js',
+    'src/domains/business/productionCostDomain.js',
     'src/domains/business/businessSchema.js',
     'src/invoicing/schema.js',
   ]) {
@@ -384,6 +389,8 @@ function validateFinancialState(next, previous = null, { strict = false } = {}) 
         compraId: 'compras',
         gastoId: 'gastosNegocio',
         formulaId: 'formulas',
+        produccionId: 'producciones',
+        ordenProduccionId: 'ordenesProduccion',
         metaId: 'metas',
         deudaId: 'deudas',
         movimientoId: 'movimientos',
@@ -475,6 +482,7 @@ function validateFinancialState(next, previous = null, { strict = false } = {}) 
           'ventas',
           'compras',
           'producciones',
+          'ordenesProduccion',
           'movimientosInventario',
         ].includes(key)
       ) {
@@ -521,6 +529,11 @@ function validateFinancialState(next, previous = null, { strict = false } = {}) 
     fail('El negocio activo no existe.');
   }
   const shared = sharedSchemas();
+  try {
+    shared.BusinessProductionDomain.validate(next, previous);
+  } catch (error) {
+    fail(error.message);
+  }
   for (const validate of [shared.BusinessSchema.validate, shared.InvoiceSchema.validateState]) {
     try {
       validate(next);

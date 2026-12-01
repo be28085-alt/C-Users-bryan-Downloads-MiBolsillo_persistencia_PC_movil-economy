@@ -1,3 +1,4 @@
+// Comprueba ejecución segura y resultados del runtime de herramientas de calidad.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

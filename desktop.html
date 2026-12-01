@@ -141,6 +141,7 @@
      <li><button class="nav-item-btn" data-view="negocio-informes" data-business-icon="products" onclick="pcApp.switchView('negocio-informes')"><span class="nav-icon" aria-hidden="true"></span><span>Informes</span></button></li>
      <li><button class="nav-item-btn" data-view="negocio-gestion" data-business-icon="contacts" onclick="pcApp.switchView('negocio-gestion')"><span class="nav-icon" aria-hidden="true"></span><span>Gestión</span></button></li>
      <li><button class="nav-item-btn" data-view="perfil" data-business-icon="contacts" onclick="pcApp.switchView('perfil')"><span class="nav-icon" aria-hidden="true"></span><span>Tu espacio</span></button></li>
+     <li><button class="nav-item-btn" data-view="negocio-papelera" data-business-icon="trash" onclick="pcApp.switchView('negocio-papelera')"><span class="nav-icon" aria-hidden="true"></span><span>Papelera</span></button></li>
     </ul>
     <!-- Pie del Sidebar: Academic & User -->
     <div class="sidebar-footer">
@@ -1251,6 +1252,7 @@
       <section class="pc-view" id="view-negocio-productos"><div data-business-section="products"></div></section>
       <section class="pc-view" id="view-negocio-caja"><div data-business-section="cash"></div></section>
       <section class="pc-view" id="view-negocio-gastos"><div data-business-section="expenses"></div></section>
+      <section class="pc-view" id="view-negocio-papelera"><div data-business-section="trash"></div></section>
       <section class="pc-view" id="view-negocio-gestion">
       <div data-business-section="management"></div>
      </section>
@@ -1831,12 +1833,15 @@
   <script src="src/storage/demoData.js?v=20261109-3">
   </script>
   <script src="src/domains/business/reportPreferences.js?v=20261125-1"></script>
+  <script src="src/invoicing/money.js?v=20261109-1"></script>
+  <script src="src/domains/business/productionCostDomain.js"></script>
   <script src="src/domains/business/businessSchema.js?v=20261110-2"></script>
   <script src="src/storage/migrations.js?v=20261109-3"></script>
   <script src="src/utils/operationErrors.js"></script>
   <script src="src/storage/sqliteBackend.js?v=20261123-5"></script>
   <script src="src/storage/localStorage.js?v=20261123-5">
   </script>
+  <script src="src/domains/shared/decimalMoney.js"></script>
   <script src="src/domains/personal/movementsDomain.js?v=20261123-5">
   </script>
   <script src="src/domains/personal/budgetDomain.js?v=20261123-5">
@@ -1873,7 +1878,6 @@
   <script src="src/vendor/qrcode.js?v=20261109-1"></script>
   <script src="src/utils/businessNumbers.js?v=20261125-2"></script>
   <script src="src/domains/business/productUnits.js?v=20261125-2"></script>
-  <script src="src/invoicing/money.js?v=20261109-1"></script>
   <script src="src/invoicing/schema.js?v=20261109-1"></script>
   <script src="src/invoicing/providers.js?v=20261109-1"></script>
   <script src="src/storage/businessRepository.js?v=20261123-5"></script>
@@ -1881,6 +1885,7 @@
   <script src="src/invoicing/service.js?v=20261109-3"></script>
   <script src="src/invoicing/exports.js?v=20261125-2"></script>
   <script src="src/invoicing/ui.js?v=20261125-7"></script>
+  <script src="src/domains/business/productionCommands.js"></script>
   <script src="src/domains/business/businessCommands.js?v=20261125-2"></script>
   <script src="src/services/businessService.js?v=20261110-2"></script>
   <script src="src/domains/business/reportOperationsDomain.js?v=20261125-2"></script>
@@ -1889,6 +1894,7 @@
   <script src="src/ui/views/business/businessReportsView.js?v=20261125-2"></script>
   <script src="src/domains/business/readModel.js?v=20261109-3"></script>
   <script src="src/domains/business/workspaceMetrics.js?v=20261110-3"></script>
+  <script src="src/ui/views/business/businessProductionView.js"></script>
   <script src="src/ui/views/business/businessWorkspaceScreens.js?v=20261125-8"></script>
   <script src="src/ui/views/business/businessWorkspace.js?v=20261125-8"></script>
   <script src="src/ui/shared/personalMovementEditor.js?v=20261123-5"></script>

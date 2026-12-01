@@ -281,6 +281,7 @@ class DesktopApp {
       'negocio-caja': 'Caja / flujo de efectivo',
       'negocio-gastos': 'Gastos del negocio',
       'negocio-gestion': 'Gestión del negocio',
+      'negocio-papelera': 'Papelera de Mi Negocio',
     };
     const spaceLabel = document.querySelector('.page-breadcrumb > span:first-child');
     if (spaceLabel) spaceLabel.textContent = esEmpresarial ? 'Mi Negocio' : 'Finanzas personales';

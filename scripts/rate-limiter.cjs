@@ -1,3 +1,4 @@
+// Limita solicitudes por cliente y protege los endpoints públicos contra abuso.
 'use strict';
 const { randomBytes, createHmac } = require('node:crypto');
 const { problem } = require('./security-policy.cjs');

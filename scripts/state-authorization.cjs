@@ -1,3 +1,4 @@
+// Autoriza operaciones sobre el estado de una cuenta dentro de la transacción.
 'use strict';
 const { problem } = require('./security-policy.cjs');
 const { isDeepStrictEqual: same } = require('node:util');
@@ -31,11 +32,13 @@ const business = [
   'movimientosInventario',
   'formulas',
   'producciones',
+  'ordenesProduccion',
   'devolucionesNegocio',
   'facturacion',
   'businessLedger',
 ];
 const emptyAggregates = {
+  ordenesProduccion: [],
   businessLedger: { version: 1, operations: [], audit: [], sequences: {} },
   facturacion: { version: 1, documents: [], operations: [], audit: [], refunds: [], sequences: {} },
 };

@@ -1,3 +1,4 @@
+// Migra estados financieros de un formato previo al modelo asociado a cuentas.
 'use strict';
 // Migración administrativa explícita; ingresar nunca asigna registros antiguos.
 const fs = require('node:fs');

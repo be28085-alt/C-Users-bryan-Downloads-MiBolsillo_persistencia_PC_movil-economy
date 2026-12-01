@@ -1,3 +1,4 @@
+// Gestiona cuentas, credenciales, sesiones y cambios de contraseña fuera del navegador.
 'use strict';
 // Cuentas, sesiones y estado por propietario comparten transacciones SQLite.
 const path = require('node:path');
@@ -109,6 +110,7 @@ function emptyState(user) {
     'movimientosInventario',
     'formulas',
     'producciones',
+    'ordenesProduccion',
     'devolucionesNegocio',
   ]) {
     data[key] = [];

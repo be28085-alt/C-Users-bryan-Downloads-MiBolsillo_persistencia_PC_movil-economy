@@ -1,3 +1,4 @@
+// Comprueba métricas derivadas del espacio de trabajo empresarial.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { app } = require('./helpers/browser-core.cjs');

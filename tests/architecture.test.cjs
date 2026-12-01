@@ -1,3 +1,4 @@
+// Comprueba límites de arquitectura, dependencias propias y archivos activos.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

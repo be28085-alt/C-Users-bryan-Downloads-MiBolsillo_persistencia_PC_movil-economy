@@ -1,3 +1,4 @@
+// Prueba con navegador el acceso a cuentas, sesiones y persistencia aislada.
 'use strict';
 // Real account, browser and SQLite integration. All financial data is temporary.
 const assert = require('node:assert/strict');

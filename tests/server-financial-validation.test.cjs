@@ -1,3 +1,4 @@
+// Verifica validación financiera recibida por las rutas administrativas del servidor.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -63,6 +64,7 @@ test('API rechaza importes, fechas, campos y referencias inválidos sin cambiar 
   for (const invalid of [
     { ...movement, valor: -1 },
     { ...movement, valor: 'Infinity' },
+    { ...movement, valor: '100000000000000.001' },
     { ...movement, valor: null },
     { ...movement, fecha: '2026-02-30' },
     { ...movement, fecha: '23/11/2026' },

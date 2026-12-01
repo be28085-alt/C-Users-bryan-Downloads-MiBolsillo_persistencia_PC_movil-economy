@@ -66,19 +66,12 @@
         return { totalDeuda: 0, cuotaMensualTotal: 0, deudasEnriquecidas: [] };
       }
 
-      let totalDeuda = 0;
-      let cuotaMensualTotal = 0;
-
       const grupos = this.clasificar(deudas);
       const deudasEnriquecidas = grupos.visibles.map((d) => {
         const saldo = Number(d.saldoPendiente) || 0;
         const inicial = Number(d.montoInicial) || saldo;
-        const cuota = Number(d.cuotaMensual) || 0;
-        const pagado = Math.max(inicial - saldo, 0);
+        const pagado = Math.max(window.FinanzasDecimal.sum([inicial, -saldo]), 0);
         const porcentajePagado = inicial > 0 ? (pagado / inicial) * 100 : 0;
-
-        totalDeuda += saldo;
-        if (saldo > 0) cuotaMensualTotal += cuota;
 
         return {
           ...d,
@@ -91,8 +84,12 @@
 
       return {
         ...grupos,
-        totalDeuda,
-        cuotaMensualTotal,
+        totalDeuda: window.FinanzasDecimal.sum(deudasEnriquecidas.map((deuda) => deuda.saldo)),
+        cuotaMensualTotal: window.FinanzasDecimal.sum(
+          deudasEnriquecidas
+            .filter((deuda) => deuda.saldo > 0)
+            .map((deuda) => Number(deuda.cuotaMensual) || 0),
+        ),
         deudasEnriquecidas,
       };
     },
@@ -110,7 +107,7 @@
       if (!Number.isFinite(valor) || valor <= 0 || valor > saldoActual) {
         throw new Error('El abono debe ser positivo y no superar el saldo pendiente.');
       }
-      const nuevoSaldo = Math.round((saldoActual - valor + Number.EPSILON) * 100) / 100;
+      const nuevoSaldo = window.FinanzasDecimal.sum([saldoActual, -valor]);
 
       const abono = {
         id:

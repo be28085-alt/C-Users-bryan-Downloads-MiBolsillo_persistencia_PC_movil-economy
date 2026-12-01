@@ -2,7 +2,7 @@
 
 Fecha de cierre: 28 de noviembre de 2026. Referencia inicial: `82b8c75`, árbol limpio.
 
-**Fase 5 implementada y verificada.** Se conservaron funcionalidades, diseño visual, arquitectura, reglas financieras, SQLite y medidas de seguridad en los flujos comprobados. Los 16 archivos privados del inventario actual permanecen disponibles e idénticos. No se realizaron commit, push, despliegue, reescritura de historial, migraciones reales, revocaciones ni rotaciones. No se inició la fase 6.
+**Fase 5 implementada y verificada.** Se conservaron funcionalidades, diseño visual, arquitectura, reglas financieras, SQLite y medidas de seguridad en los flujos comprobados. En la verificación integral coincidieron los 16 archivos privados del inventario; la comprobación posterior se detalla al final para distinguir actividad concurrente. Esta ejecución no creó commits ni realizó push, despliegue, reescritura de historial, migraciones reales, revocaciones o rotaciones. No se inició la fase 6.
 
 ## 1. Estado inicial y revisión de fases anteriores
 
@@ -237,7 +237,13 @@ npm test
 
 Antes de iniciar una nueva fase, acordar su objetivo y conservar esta referencia. Priorizar necesidades concretas con pruebas: complejidad en validadores/servidor, contratos compatibles, tipos graduales si aportan valor y riesgos operativos pendientes. No inferir que fase 6 autoriza automáticamente una migración de UI, framework, motor, credenciales o historial.
 
-**Estado final: fase 5 completada dentro del alcance verificado, sin nuevas regresiones observadas.** Funcionalidades, diseño, arquitectura, seguridad e información financiera conservados con las limitaciones indicadas. Cambios disponibles en el árbol de trabajo para revisión. HEAD permanece en `82b8c75`; no se hizo commit, push ni despliegue y no se comenzó la fase 6.
+**Estado final: fase 5 completada dentro del alcance verificado, sin nuevas regresiones observadas.** Funcionalidades, diseño, arquitectura, seguridad e información financiera conservados con las limitaciones indicadas. La referencia utilizada fue `82b8c75`; esta ejecución no creó commits, hizo push ni desplegó y no comenzó la fase 6. El estado posterior de Git se aclara a continuación.
+
+### Comprobación posterior al consultar el estado
+
+Git muestra ahora `86abda8` (`fase 5 parte 1`) y cambios pendientes en el árbol: la fase no está íntegramente confirmada en ese commit. No se intentó revertir ese commit ni publicar los cambios pendientes.
+
+Los 16 archivos inventariados siguen disponibles; 14 conservan la huella inicial. `database/mibolsillo.sqlite` y `database/security-audit/events.jsonl` cambiaron después de la comprobación integral. No se abrió la base para atribuir esos cambios ni se afirma que las 16 huellas hayan permanecido estáticas mientras la aplicación podía estar en uso. Se preservó su estado actual, sin restaurar copias ni sobrescribir información. Ningún archivo privado de las categorías verificadas está rastreado. Los enlaces locales de README, AGENTS y los tres documentos de fase 5 son válidos.
 
 ## Anexo: inventario completo de archivos del cambio
 

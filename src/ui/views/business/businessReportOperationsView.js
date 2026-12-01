@@ -31,11 +31,12 @@
     const rows = model.operations[type].filter(
       (r) =>
         printing ||
-        ((!query ||
-          [r.name, r.identification, r.contact]
-            .join(' ')
-            .toLocaleLowerCase('es')
-            .includes(query)) &&
+        ((filter === 'ARCHIVED' || r.status !== 'ARCHIVADO') &&
+          (!query ||
+            [r.name, r.identification, r.contact]
+              .join(' ')
+              .toLocaleLowerCase('es')
+              .includes(query)) &&
           (filter === 'ALL' ||
             (filter === 'ACTIVE' ? r.status !== 'ARCHIVADO' : r.status === 'ARCHIVADO'))),
     );
@@ -131,7 +132,7 @@
         ['Personal activo actual', o.activeEmployees],
         ['Lotes producidos en el período', o.productions.length],
         ['Costo de producción del período', money(o.productionCost)],
-      ])}<p class="br-context-note">El personal y las existencias corresponden al estado actual. Los pagos y los lotes respetan el período del informe. Los costos de fabricación se incorporan al inventario, sin duplicarlos como gasto.</p>${table(
+      ])}<p class="br-context-note">El personal y las existencias corresponden al estado actual. Los pagos y los lotes respetan el período del informe. Los costos de fabricación se incorporan al inventario, sin duplicarlos como gasto.</p>${printing ? '' : '<button type="button" data-bm="navigate" data-section="management" data-tab="production" data-recipe-tab="production-history">Órdenes, trabajadores y costos de fabricación →</button>'}${table(
         'employees',
         'Personal y pagos del período',
         'Control administrativo de colaboradores; conserva empleados inactivos o archivados y su historial.',
@@ -142,6 +143,8 @@
           ['Estado', 'status', (r) => status(r.status)],
           ['Pagos registrados', 'paymentsCount'],
           ['Pagado en el período', 'paid', 'money'],
+          ['Fabricación pagada en el período', 'productionPaid', 'money'],
+          ['Fabricación pendiente actual', 'productionPending', 'money'],
         ]),
         printing,
       )}${table(
@@ -240,8 +243,24 @@
       ...o.payables.map((r) => [r.reference, r.name, r.due, r.status, r.balance]),
       [],
       ['Personal actual y pagos del período'],
-      ['Empleado', 'Cargo', 'Estado', 'Pagos', 'Pagado COP'],
-      ...o.employees.map((r) => [r.name, r.role, r.status, r.paymentsCount, r.paid]),
+      [
+        'Empleado',
+        'Cargo',
+        'Estado',
+        'Pagos',
+        'Pagado COP',
+        'Fabricación pagada COP',
+        'Fabricación pendiente COP',
+      ],
+      ...o.employees.map((r) => [
+        r.name,
+        r.role,
+        r.status,
+        r.paymentsCount,
+        r.paid,
+        r.productionPaid,
+        r.productionPending,
+      ]),
       [],
       ['Producción del período'],
       ['Fecha', 'Referencia', 'Producto', 'Receta', 'Cantidad', 'Costo COP'],

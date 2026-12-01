@@ -21,6 +21,7 @@
     'movimientosInventario',
     'formulas',
     'producciones',
+    'ordenesProduccion',
     'devolucionesNegocio',
   ];
   function migrate(state) {
@@ -138,6 +139,8 @@
           compraId: 'compras',
           gastoId: 'gastosNegocio',
           formulaId: 'formulas',
+          produccionId: 'producciones',
+          ordenProduccionId: 'ordenesProduccion',
         };
         for (const [field, target] of Object.entries(refs)) {
           if (
@@ -160,6 +163,7 @@
         }
       }
     }
+    window.BusinessProductionDomain?.validate(state);
     const ledger = state.businessLedger;
     if (
       !ledger ||

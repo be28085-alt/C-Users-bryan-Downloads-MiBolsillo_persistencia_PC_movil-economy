@@ -12,6 +12,7 @@
     products: 'Productos / utilidad',
     cash: 'Caja / flujo de efectivo',
     expenses: 'Gastos del negocio',
+    trash: 'Papelera',
   };
   const titles = {
     ...sections,
@@ -30,6 +31,7 @@
     products: 'M4 20h16M6 16v-4m6 4V8m6 8V4',
     cash: 'M3 6h18v14H3ZM3 10h18M15 15h3M6 3v3',
     expenses: 'M4 7h16v14H4ZM8 7V3h8v4M8 12h8M8 16h5',
+    trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   };
   function icon(key) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key] || paths.products}"/></svg>`;
@@ -198,7 +200,9 @@
           'Existencias',
           'Registra productos, proveedores y compras desde aquí. Consulta el historial en Informes.',
           root,
-          window.Finanzas.state.productos.filter((p) => p.negocioId === m.report.business.id),
+          window.Finanzas.state.productos.filter(
+            (p) => p.negocioId === m.report.business.id && p.estado !== 'ARCHIVADO',
+          ),
           [
             col('Producto', (r) => r.nombre),
             col('SKU / tipo', (r) => `${r.sku || '—'} · ${r.tipo || 'PRODUCTO'}`),
@@ -384,7 +388,8 @@
           : '')
       );
     }
-    function products(root, m) {
+    function productsBase(root, m) {
+      const production = window.BusinessProductionUI.summary(m);
       const x = window.BusinessWorkspaceMetrics.build(m),
         t = m.report.totals;
       const margin =
@@ -418,7 +423,24 @@
           [
             col('Producto', (r) => r.nombre),
             col('SKU', (r) => r.sku || '—'),
-            col('Costo unitario', (r) => money(r.costoUnitario)),
+            col('Materiales por unidad', (r) =>
+              production.get(r.id)?.materials === '—'
+                ? '—'
+                : money(production.get(r.id)?.materials),
+            ),
+            col('Mano de obra por unidad', (r) =>
+              production.get(r.id)?.labor === '—' ? '—' : money(production.get(r.id)?.labor),
+            ),
+            col('Adicionales por unidad', (r) =>
+              production.get(r.id)?.extras === '—' ? '—' : money(production.get(r.id)?.extras),
+            ),
+            col('Unidades vendidas', (r) => production.get(r.id)?.sold || '0'),
+            col('Fabricación estimada / unidad', (r) =>
+              production.get(r.id)?.estimatedUnit === undefined
+                ? '—'
+                : money(production.get(r.id).estimatedUnit),
+            ),
+            col('Costo promedio confirmado', (r) => money(r.costoUnitario)),
             col('Precio de venta', (r) => money(r.precioVenta)),
             col('Utilidad por unidad', (r) => money(r.unitProfit)),
             col('Margen', (r) => `${r.margin} %`),
@@ -429,6 +451,14 @@
           ],
           button('+ Nuevo producto', 'form', 'data-kind="product"', true),
         )
+      );
+    }
+    function products(root, m) {
+      return window.BusinessProductionUI.render(
+        root,
+        m,
+        { E, money, button, action, col, status, list, tableHtml, catalogActions },
+        () => productsBase(root, m),
       );
     }
     function cash(root, m) {
@@ -489,7 +519,7 @@
           ...r,
           collection: 'gastosNegocio',
           kind: 'expense',
-          movementType: 'Gasto',
+          movementType: r.esCostoProduccion ? 'Costo de fabricación' : 'Gasto',
         })),
         ...m.incomes.map((r) => ({
           ...r,
@@ -537,7 +567,7 @@
           col(
             'Acciones',
             (r) =>
-              `<div class="bm-row-actions">${action('Consultar', 'detail', r.collection, r.id)}${r.estado !== 'ANULADA' ? action('Editar', 'form', r.collection, r.id, r.kind) + action('Anular', 'cancel', r.collection, r.id) : ''}</div>`,
+              `<div class="bm-row-actions">${action('Consultar', 'detail', r.collection, r.id)}${r.estado !== 'ANULADA' && !r.esCostoProduccion ? action('Editar', 'form', r.collection, r.id, r.kind) + action('Anular', 'cancel', r.collection, r.id) : ''}</div>`,
             true,
           ),
         ],
@@ -607,7 +637,74 @@
         records
       );
     }
-    return { header, dashboard, inventory, purchases, sales, contacts, products, cash, expenses };
+    function trash(root, m) {
+      const types = {
+        productos: 'Producto',
+        clientes: 'Cliente',
+        proveedores: 'Proveedor',
+        empleados: 'Empleado',
+        formulas: 'Receta',
+        ordenesProduccion: 'Orden de producción',
+      };
+      const dates = new Intl.DateTimeFormat('es-CO', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: 'America/Bogota',
+      });
+      const archivedDate = (r) => {
+        const value = new Date(r.archivadoEn);
+        return r.archivadoEn && Number.isFinite(value.getTime())
+          ? dates.format(value)
+          : 'Archivo anterior';
+      };
+      const rows = window.BusinessCommands.trashCollections.flatMap((collection) =>
+        (window.Finanzas.state[collection] || [])
+          .filter((r) => r.negocioId === m.report.business.id && r.estado === 'ARCHIVADO')
+          .map((r) => ({ ...r, sourceCollection: collection, tipoRegistro: types[collection] })),
+      );
+      return card(
+        'Papelera de Mi Negocio',
+        'Busca registros eliminados o archivados. Puedes restaurarlos; el borrado definitivo solo se permite sin existencias ni historial relacionado.',
+        list(
+          root,
+          rows,
+          [
+            col('Registro', (r) => r.nombre || r.id),
+            col('Tipo', (r) => r.tipoRegistro),
+            col('Referencia', (r) => r.sku || r.referencia || r.cedula || r.documento || '—'),
+            col('Fecha de archivo', archivedDate),
+            col(
+              'Acciones',
+              (r) =>
+                action('Consultar', 'detail', r.sourceCollection, r.id) +
+                action('Restaurar', 'form', r.sourceCollection, r.id, 'restoreArchived') +
+                action(
+                  'Eliminar definitivamente',
+                  'form',
+                  r.sourceCollection,
+                  r.id,
+                  'purgeArchived',
+                ),
+              true,
+            ),
+          ],
+          '',
+          [['ALL', 'Todos'], ...Object.entries(types)],
+        ),
+      );
+    }
+    return {
+      header,
+      dashboard,
+      inventory,
+      purchases,
+      sales,
+      contacts,
+      products,
+      cash,
+      expenses,
+      trash,
+    };
   }
   window.BusinessWorkspaceScreens = { create, icon, sections, titles };
 })();

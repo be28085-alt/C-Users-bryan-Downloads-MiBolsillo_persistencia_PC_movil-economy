@@ -1,3 +1,4 @@
+// Reserva y prepara rutas privadas con permisos locales antes de escribir archivos.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');

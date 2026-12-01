@@ -51,13 +51,11 @@
      */
     calcularEstadoPresupuestoGlobal(limiteMensual = 0, movimientosMes = []) {
       const limite = Number(limiteMensual) || 0;
-      let gastado = 0;
-      (movimientosMes || []).forEach((m) => {
-        if (m.tipo === 'GASTO') gastado += Number(m.valor) || 0;
-      });
-
-      gastado = Math.round((gastado + Number.EPSILON) * 100) / 100;
-      const restante = Math.round((limite - gastado + Number.EPSILON) * 100) / 100;
+      const amounts = (movimientosMes || [])
+        .filter((m) => m.tipo === 'GASTO')
+        .map((m) => Number(m.valor) || 0);
+      const gastado = window.FinanzasDecimal.sum(amounts);
+      const restante = window.FinanzasDecimal.sum([limite, -gastado]);
       const porcentaje = limite > 0 ? (gastado / limite) * 100 : 0;
       let estado = limite > 0 ? 'NORMAL' : 'SIN_CONFIGURAR';
       if (limite > 0 && gastado > limite) estado = 'EXCEDIDO';
@@ -82,20 +80,20 @@
      */
     calcularDesgloseCategorias(limitesCategorias = {}, movimientosMes = []) {
       const limites = limitesCategorias || {};
-      const gastosPorCat = {};
+      const gastosPorCat = Object.create(null);
 
       (movimientosMes || []).forEach((m) => {
         if (m.tipo === 'GASTO') {
           const cat = m.categoria || 'Otros';
-          gastosPorCat[cat] = (gastosPorCat[cat] || 0) + (Number(m.valor) || 0);
+          (gastosPorCat[cat] ||= []).push(Number(m.valor) || 0);
         }
       });
 
       const categorias = Object.keys(limites);
       return categorias.map((cat) => {
         const limite = Number(limites[cat]) || 0;
-        const gastado = Number(gastosPorCat[cat]) || 0;
-        const restante = limite - gastado;
+        const gastado = window.FinanzasDecimal.sum(gastosPorCat[cat] || []);
+        const restante = window.FinanzasDecimal.sum([limite, -gastado]);
         const porcentaje = limite > 0 ? (gastado / limite) * 100 : 0;
         return {
           categoria: cat,

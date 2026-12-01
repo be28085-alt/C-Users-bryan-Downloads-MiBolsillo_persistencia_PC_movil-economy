@@ -1,3 +1,4 @@
+// Verifica conversiones y presentación de unidades de productos.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

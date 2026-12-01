@@ -1,3 +1,4 @@
+// Verifica el contenido y las rutas del paquete web preparado para Android.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

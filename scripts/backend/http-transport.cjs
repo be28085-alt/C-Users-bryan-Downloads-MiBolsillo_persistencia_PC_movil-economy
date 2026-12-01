@@ -1,3 +1,4 @@
+// Centraliza lectura JSON y respuestas HTTP sanitizadas del servidor privado.
 'use strict';
 const MAX_BODY = 20 * 1024 * 1024;
 const BODY_READ_TIMEOUT_MS = 15000;

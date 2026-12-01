@@ -968,6 +968,7 @@ class MobileApp {
             { label: 'Facturación simulada', action: 'business-invoicing' },
             { label: 'Informes', action: 'business-reports' },
             { label: 'Alertas y vencimientos', action: 'business-alerts' },
+            { label: 'Papelera', action: 'business-trash' },
           ]
         : [
             { label: 'Registrar ingreso personal', action: 'personal-income' },
@@ -1046,6 +1047,7 @@ class MobileApp {
       else if (action === 'business-movements') this.switchBusinessTab('movimientos');
       else if (action === 'business-invoicing') window.InvoiceUI.open();
       else if (action === 'business-alerts') window.BusinessUI.alerts();
+      else if (action === 'business-trash') await this.switchBusinessTab('papelera');
       else this.mostrarToast('Selecciona una acción disponible.');
       return;
     }

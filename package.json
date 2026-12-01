@@ -12,6 +12,8 @@
     "test:personal:browser": "node tests/personal-flows.browser.cjs",
     "desktop:runtime": "node scripts/desktop-runtime.cjs",
     "test": "node --test tests/*.test.cjs && node test_shared.js && node test_dates.js",
+    "test:trash:browser": "node tests/business-trash.browser.cjs",
+    "test:production:browser": "node tests/production-expansion.browser.cjs",
     "test:business": "node --test tests/business-workspace.test.cjs",
     "test:browser": "node tests/business-workspace.browser.cjs && node tests/invoicing.browser.cjs && node tests/business-reports.browser.cjs && node tests/inventory-unified.browser.cjs && node tests/product-measures.browser.cjs && node tests/business-expenses-unified.browser.cjs",
     "test:inventory:browser": "node tests/inventory-unified.browser.cjs",
@@ -24,7 +26,14 @@
     "format": "prettier --write \"src/**/*.js\" \"scripts/**/*.cjs\" \"tests/**/*.cjs\" \"*.cjs\" \"test_*.js\" package.json .prettierrc.json",
     "format:check": "prettier --check \"src/**/*.js\" \"scripts/**/*.cjs\" \"tests/**/*.cjs\" \"*.cjs\" \"test_*.js\" package.json .prettierrc.json",
     "quality:metrics": "node scripts/quality/metrics.cjs",
-    "quality": "npm run lint && npm run format:check"
+    "quality": "npm run lint && npm run format:check",
+    "db:inspect": "node scripts/inspect-data.cjs",
+    "db:migrations": "node scripts/migrate-schema.cjs",
+    "perf:volume": "node scripts/performance/measure.cjs",
+    "perf:load": "node scripts/performance/load.cjs",
+    "perf:browser": "node scripts/performance/browser.cjs",
+    "perf:stability": "node scripts/performance/stability.cjs",
+    "perf:multiuser": "node scripts/performance/multiuser.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

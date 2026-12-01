@@ -1,4 +1,4 @@
-// Empaqueta las entradas vigentes; no incluye históricos, pruebas ni datos del usuario.
+// Empaqueta las entradas vigentes de Android web sin históricos, pruebas ni datos privados.
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');

@@ -1,3 +1,4 @@
+// Registra eventos operativos de seguridad sin incluir cuerpos ni datos financieros.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');

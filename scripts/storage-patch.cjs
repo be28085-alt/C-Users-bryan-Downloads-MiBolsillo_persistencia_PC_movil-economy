@@ -1,4 +1,4 @@
-'use strict';
+// Aplica operaciones incrementales y calcula revisiones del estado persistido.
 
 // Aplica parches al sobre candidato; no autoriza usuarios ni escribe en SQLite.
 const { createHash } = require('node:crypto');

@@ -73,7 +73,10 @@
           (state[collection === 'ventas' ? 'clientes' : 'proveedores'] || []).find(
             (c) => c.negocioId === businessId && c.id === (r.clienteId || r.proveedorId),
           )?.nombre ||
-          'Sin contacto registrado',
+          r.trabajador ||
+          (state.empleados || []).find((e) => e.id === r.empleadoId && e.negocioId === businessId)
+            ?.nombre ||
+          (r.esCostoProduccion ? 'Fabricación sin asignar' : 'Sin contacto registrado'),
         date: r.fecha,
         due: valid(due) ? due : '',
         total: D.decimal(total),
@@ -148,6 +151,27 @@
     const employeePayments = items('pagosEmpleado')
       .filter(active)
       .filter((r) => within(r.fecha));
+    // Índices efímeros: los abonos de fabricación se consultan sin duplicar pagosEmpleado.
+    const productionExpenses = new Map(),
+      productionPaid = new Map(),
+      productionPending = new Map();
+    for (const expense of items('gastosNegocio')) {
+      if (!expense.esCostoProduccion || !expense.empleadoId || !active(expense)) continue;
+      productionExpenses.set(expense.id, expense.empleadoId);
+      productionPending.set(
+        expense.empleadoId,
+        (productionPending.get(expense.empleadoId) || 0n) + D.cents(expense.saldoPendiente),
+      );
+    }
+    for (const payment of items('pagosGasto')) {
+      const employeeId = productionExpenses.get(payment.gastoId);
+      if (employeeId && active(payment) && within(payment.fecha)) {
+        productionPaid.set(
+          employeeId,
+          (productionPaid.get(employeeId) || 0n) + D.cents(payment.monto),
+        );
+      }
+    }
     const employees = map(items('empleados'), (e) => {
       const payments = employeePayments.filter((p) => p.empleadoId === e.id);
       return {
@@ -158,6 +182,8 @@
         status: e.estado || 'ACTIVO',
         paymentsCount: payments.length,
         paid: D.decimal(payments.reduce((s, p) => s + D.cents(p.monto), 0n)),
+        productionPaid: D.decimal(productionPaid.get(e.id) || 0n),
+        productionPending: D.decimal(productionPending.get(e.id) || 0n),
       };
     });
     const productions = map(

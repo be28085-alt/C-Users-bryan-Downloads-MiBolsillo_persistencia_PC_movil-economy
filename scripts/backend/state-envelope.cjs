@@ -1,3 +1,4 @@
+// Valida el formato, revisión y metadatos del sobre persistido del estado.
 'use strict';
 /**
  * Comprueba el contenedor serializado del estado, sin interpretar sus finanzas.

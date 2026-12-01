@@ -1,3 +1,4 @@
+// Crea respaldos SQLite, valida restauraciones y conserva metadatos de recuperación.
 'use strict';
 // Las copias de cuenta y las instantáneas completas permanecen fuera del árbol público.
 const fs = require('node:fs');

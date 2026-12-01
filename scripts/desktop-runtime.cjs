@@ -1,3 +1,4 @@
+// Abre y administra el runtime local del escritorio con Chromium.
 'use strict';
 // El lanzador Qt reutiliza la aplicación HTML y su formato SQLite original;
 // no copia finanzas al prototipo QML independiente.

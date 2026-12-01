@@ -1,3 +1,4 @@
+// Abre la base SQLite administrativa en DB Browser sin importar datos en la CLI.
 'use strict';
 // Entrada CLI con efectos al cargar: abre DB Browser y puede crear la base.
 // Las herramientas de calidad deben analizarla sin importarla ni ejecutarla.

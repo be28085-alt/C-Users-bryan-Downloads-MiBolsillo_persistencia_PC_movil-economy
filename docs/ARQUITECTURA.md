@@ -170,6 +170,8 @@ El backend permanece bajo `scripts/`, fuera de `src/`, estilos y paquete Android
 
 ## Dependencias y crecimiento
 
+Desde fase 6, `FinanzasDecimal` aporta aritmética decimal pura con escala explícita a las reglas personales; ambas entradas lo cargan antes de los consumidores. No contiene SQL ni almacenamiento y no sustituye las escalas específicas de `InvoiceMoney`. Las herramientas de `scripts/persistence/` inspeccionan documentos sin normalizarlos y preparan migraciones explícitas; la composición HTTP no las importa ni crea un endpoint de diagnóstico. Consulte [integridad financiera](INTEGRIDAD_FINANCIERA.md) y [migraciones](MIGRACIONES.md).
+
 Las pruebas de arquitectura verifican imports CommonJS relativos resueltos y sin ciclos, backend sin presentación, repositorio sin HTTP, dominios sin DOM/transporte/WebStorage y ausencia de backend en scripts públicos. También verifican límites de los controladores y contrato de suscripción. No son un analizador completo de dependencias dinámicas ni una certificación de toda complejidad.
 
 Reglas para desarrollar:
@@ -183,3 +185,21 @@ Reglas para desarrollar:
 7. Actualizar este documento y el mapa solo con módulos implementados. PostgreSQL/MySQL remotos, nuevas funciones, microservicios y nuevos frameworks no se implementaron en fase 4.
 
 Se conservan módulos grandes cuando su extracción no resuelve un límite real: vistas empresariales, parte de la fachada, esquema/autenticación y adaptador de exportaciones. Una futura persistencia distinta deberá satisfacer los contratos de repositorio, autorización, CAS e idempotencia; no basta con sustituir la conexión SQLite.
+
+
+## Ampliación de Receta
+
+La pestaña antes llamada Producción se muestra como **Receta**, conservando claves públicas e IDs. `BusinessProductionDomain` calcula y valida materiales, trabajo, adicionales y precios sin DOM ni almacenamiento. `BusinessProductionCommands` amplía los comandos existentes y usa la misma unidad de trabajo empresarial para confirmar lote, inventario, obligaciones y pagos. `BusinessProductionUI` comparte formularios y consultas entre PC y móvil; se integra tanto en Gestión → Receta como en Productos / utilidad.
+
+`ordenesProduccion` es una colección JSON opcional compatible. Los lotes nuevos conservan instantáneas de costos y existencias; las obligaciones reutilizan `gastosNegocio`/`pagosGasto`. No hay nuevas tablas SQL ni una segunda fuente financiera. El servidor valida referencias, costos, estados e historia dentro de la autorización de la cuenta. Las reglas de archivo existentes se amplían solo para conservar las relaciones de fabricación.
+
+Los módulos se cargan en el mismo orden en ambas entradas: dinero antes del validador y comandos/vista antes de sus consumidores. Consulte [el informe de Receta](AMPLIACION_RECETA.md).
+
+
+## Papelera empresarial
+
+`BusinessCommands` conserva las operaciones `archive`, `restoreArchived` y `purgeArchived` dentro del repositorio empresarial y su bloqueo compartido. Archivar conserva el catálogo y su estado anterior. La purga exige confirmación, archivo previo, revisión vigente, existencias cero y ausencia de referencias en colecciones/documentos y copias históricas; mantiene la bitácora. Las órdenes canceladas no cambian a borrador al restaurarse.
+
+`businessWorkspaceScreens` presenta una sección independiente `trash`. PC la abre como última entrada `negocio-papelera`; móvil como panel `papelera`, con acceso al final de sus opciones. Ambas interfaces comparten búsqueda, filtro por tipo, formularios y confirmación de persistencia. No se añade un almacén ni tablas SQL. El alcance se limita a Mi Negocio; los registros financieros históricos conservan sus procedimientos de anulación/reversión.
+
+Pruebas específicas: `tests/business-trash.test.cjs` y `tests/business-trash.browser.cjs`, con datos ficticios y SQLite temporal.

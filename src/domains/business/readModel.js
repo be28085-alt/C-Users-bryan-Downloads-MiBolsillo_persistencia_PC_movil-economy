@@ -12,7 +12,7 @@
     const payables = [
       ...items('compras').map((r) => ({ ...r, collection: 'compras' })),
       ...items('gastosNegocio')
-        .filter((r) => r.proveedorId)
+        .filter((r) => r.proveedorId || r.esCostoProduccion)
         .map((r) => ({ ...r, collection: 'gastosNegocio' })),
     ].filter((r) => r.estado !== 'ANULADA' && Number(r.saldoPendiente) > 0);
     const receivables = items('ventas').filter(

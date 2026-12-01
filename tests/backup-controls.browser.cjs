@@ -1,3 +1,4 @@
+// Prueba con navegador controles de respaldo y recuperación visibles en la interfaz.
 'use strict';
 // Real authenticated PC/mobile backup UI; all records live in a temporary DB.
 const assert = require('node:assert/strict');

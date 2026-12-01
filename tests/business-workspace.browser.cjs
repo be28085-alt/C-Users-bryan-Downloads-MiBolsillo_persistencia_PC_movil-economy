@@ -1,4 +1,4 @@
-// Real UI, persistence and viewport checks. Optional dependency: Playwright.
+// Prueba con navegador navegación, acciones y persistencia del área de negocio.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -318,6 +318,8 @@ async function flow(page, mobile) {
   assert.equal(await page.evaluate(() => Finanzas.state.productos[0].stock), 12);
   // Print a real sale voucher (the normal flow does not fabricate an official invoice).
   view = await nav(page, 'sales', mobile);
+  // El comprobante del fixture es histórico; no depende del mes real de ejecución.
+  await view.locator('[data-bm-period]').selectOption('TODOS');
   const downloadPromise = page.waitForEvent('download');
   await view.getByRole('button', { name: 'Comprobante', exact: true }).click();
   await (await downloadPromise).saveAs(path.join(output, 'linked-sale.pdf'));
@@ -334,9 +336,11 @@ async function flow(page, mobile) {
   await fill(dialog, { nombre: 'Receta comprobada', cantidadBase: '1' });
   await dialog.locator('[name="productoId"]').selectOption({ label: 'Producto fabricado' });
   await dialog
-    .locator('[name="materiaPrimaId"]')
-    .selectOption({ label: 'Artículo editado · stock 12' });
-  await dialog.locator('[name="cantidadRequerida"]').fill('2');
+    .locator('[name="material.id"]')
+    .selectOption(
+      await page.evaluate(() => Finanzas.state.productos.find((p) => p.sku === 'SKU-A').id),
+    );
+  await dialog.locator('[name="material.cantidad"]').fill('2');
   await save(page);
   await view.getByRole('button', { name: 'Producir', exact: true }).click();
   dialog = page.locator('.bm-dialog[open]');

@@ -1,3 +1,4 @@
+// Proporciona fixtures compartidos para ejecutar el núcleo desde pruebas de navegador.
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');

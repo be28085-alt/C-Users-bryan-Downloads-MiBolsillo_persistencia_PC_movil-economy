@@ -1,3 +1,4 @@
+// Prueba autenticación, cookies, aislamiento de cuentas y cambios de credenciales.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

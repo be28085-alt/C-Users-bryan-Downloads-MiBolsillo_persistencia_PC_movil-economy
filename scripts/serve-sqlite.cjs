@@ -1,4 +1,4 @@
-// Composición HTTP de la aplicación PC/móvil; los adaptadores preservan sus contratos.
+// Compone el servidor HTTP, SQLite y las guardas de autenticación de PC y móvil.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,6 +21,7 @@ const { openStore } = require('./backend/sqlite-state-repository.cjs');
 const { validEnvelope } = require('./backend/state-envelope.cjs');
 const { send, readJSON } = require('./backend/http-transport.cjs');
 const { handleStorage } = require('./backend/storage-controller.cjs');
+const { createPublicCompression } = require('./backend/public-compression.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const AUTH_BODY_MAX_BYTES = 16 * 1024;
@@ -90,6 +91,7 @@ function createServer({
   root = path.resolve(root);
   dbPath = path.resolve(dbPath);
   const store = openStore(dbPath);
+  const publicCompression = createPublicCompression();
   let accounts;
   try {
     accounts = requireAuth
@@ -364,6 +366,12 @@ function createServer({
             )
             .replace('https://cdn.jsdelivr.net/npm/chart.js', '/vendor/chart.umd.js');
         }
+        if (['.js', '.css'].includes(path.extname(file))) {
+          const encoded = publicCompression.encode(body, req.headers['accept-encoding']);
+          res.setHeader('Vary', 'Accept-Encoding');
+          if (encoded.gzip) res.setHeader('Content-Encoding', 'gzip');
+          body = encoded.body;
+        }
         send(res, 200, req.method === 'HEAD' ? '' : body, CONTENT_TYPES[path.extname(file)]);
       } catch (error) {
         if (error.retryAfter) res.setHeader('Retry-After', String(error.retryAfter));
@@ -379,6 +387,7 @@ function createServer({
   server.maxRequestsPerSocket = MAX_REQUESTS_PER_SOCKET;
   server.on('close', () => {
     backups.close();
+    publicCompression.clear();
     store.close();
   });
   server.sqlite = {

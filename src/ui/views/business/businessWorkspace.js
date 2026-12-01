@@ -71,6 +71,7 @@
     products: 'negocio-productos',
     cash: 'negocio-caja',
     expenses: 'negocio-gastos',
+    trash: 'negocio-papelera',
   };
   const mobileViews = {
     dashboard: 'negocio',
@@ -83,6 +84,7 @@
     products: 'productos',
     cash: 'caja',
     expenses: 'gastos',
+    trash: 'papelera',
   };
   const kindCollection = {
     product: 'productos',
@@ -94,6 +96,7 @@
     sale: 'ventas',
     purchase: 'compras',
     formula: 'formulas',
+    order: 'ordenesProduccion',
     production: 'producciones',
     business: 'negocios',
     deleteBusiness: 'negocios',
@@ -109,20 +112,39 @@
   function tableHtml(rows, columns, compact = false) {
     return `<div class="bm-table-wrap ${compact ? 'bm-compact' : ''}"><table><thead><tr>${columns.map((c) => `<th scope="col">${c.label}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr data-record-id="${E(r.id)}">${columns.map((c) => `<td data-label="${E(c.label)}">${c.html ? c.get(r) : E(c.get(r))}</td>`).join('')}</tr>`).join('') || `<tr><td class="bm-empty-cell" colspan="${columns.length}">No hay registros para esta consulta.</td></tr>`}</tbody></table></div>`;
   }
-  function list(root, rows, columns, createButtons = '') {
+  function list(root, rows, columns, createButtons = '', filterOptions = null) {
     const query = (root.dataset.query || '').toLocaleLowerCase('es');
     const filter = root.dataset.filter || 'ALL';
     const filtered = rows.filter(
       (r) =>
+        (root.dataset.businessSection === 'trash' || r.estado !== 'ARCHIVADO') &&
         (!query || JSON.stringify(r).toLocaleLowerCase('es').includes(query)) &&
-        (filter === 'ALL' || (filter === 'ACTIVE' ? isActive(r) : !isActive(r))),
+        (filter === 'ALL' ||
+          (filterOptions
+            ? r.sourceCollection === filter
+            : filter === 'ACTIVE'
+              ? isActive(r)
+              : !isActive(r))),
     );
     const pages = Math.max(1, Math.ceil(filtered.length / 10)),
       page = Math.min(pages, Math.max(1, Number(root.dataset.page) || 1));
     root.dataset.page = page;
     root._exportRows = filtered;
     root._exportColumns = columns.filter((c) => !c.html);
-    return `<div class="bm-toolbar"><div class="bm-actions">${createButtons}</div><div class="bm-search"><label>Buscar en esta sección<input type="search" data-bm-search value="${E(root.dataset.query || '')}" placeholder="Nombre, identificación, número…"></label><label>Mostrar<select data-bm-filter><option value="ALL" ${filter === 'ALL' ? 'selected' : ''}>Todos</option><option value="ACTIVE" ${filter === 'ACTIVE' ? 'selected' : ''}>Activos</option><option value="ARCHIVED" ${filter === 'ARCHIVED' ? 'selected' : ''}>Archivados / anulados</option></select></label></div></div>${tableHtml(filtered.slice((page - 1) * 10, page * 10), columns)}<footer class="bm-pagination"><span>${filtered.length} registros · página ${page} de ${pages}</span><div>${button('Anterior', 'page', `data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}`)}${button('Siguiente', 'page', `data-page="${page + 1}" ${page === pages ? 'disabled' : ''}`)}</div></footer>`;
+    return `<div class="bm-toolbar"><div class="bm-actions">${createButtons}</div><div class="bm-search"><label>Buscar en esta sección<input type="search" data-bm-search value="${E(root.dataset.query || '')}" placeholder="Nombre, identificación, número…"></label><label>Mostrar<select data-bm-filter>${(
+      filterOptions || [
+        ['ALL', 'Todos'],
+        ['ACTIVE', 'Activos'],
+        ['ARCHIVED', 'Anulados / inactivos'],
+      ]
+    )
+      .map(
+        ([value, label]) =>
+          `<option value="${E(value)}" ${filter === value ? 'selected' : ''}>${E(label)}</option>`,
+      )
+      .join(
+        '',
+      )}</select></label></div></div>${tableHtml(filtered.slice((page - 1) * 10, page * 10), columns)}<footer class="bm-pagination"><span>${filtered.length} registros · página ${page} de ${pages}</span><div>${button('Anterior', 'page', `data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}`)}${button('Siguiente', 'page', `data-page="${page + 1}" ${page === pages ? 'disabled' : ''}`)}</div></footer>`;
   }
   function catalogActions(r, collection, kind, movement = false) {
     return `<div class="bm-row-actions ${movement ? 'bm-product-actions' : ''}" role="group" aria-label="Acciones de ${E(r.nombre)}">${action('Consultar', 'detail', collection, r.id)}${action('Editar', 'form', collection, r.id, kind)}${movement && r.estado !== 'ARCHIVADO' ? action('Movimiento', 'form', collection, r.id, 'stock') : ''}${r.estado !== 'ARCHIVADO' ? action('Eliminar / archivar', 'archive', collection, r.id) : ''}</div>`;
@@ -139,7 +161,7 @@
           ['receivables', 'Por cobrar'],
           ['payables', 'Por pagar'],
           ['employees', 'Empleados'],
-          ['production', 'Producción'],
+          ['production', 'Receta'],
           ['business', 'Mi negocio'],
         ],
         'payables',
@@ -159,7 +181,12 @@
         `<div class="bm-summary">Saldo pendiente actual: <strong>${E(money(receivable ? m.receivableTotal : m.payableTotal))}</strong></div>` +
         list(root, rows, [
           col(receivable ? 'Cliente' : 'Proveedor', (r) =>
-            receivable ? r.clienteNombre : r.proveedorNombre,
+            receivable
+              ? r.clienteNombre
+              : r.proveedorNombre ||
+                r.trabajador ||
+                window.Finanzas.state.empleados.find((e) => e.id === r.empleadoId)?.nombre ||
+                r.descripcion,
           ),
           col(
             'Referencia',
@@ -220,28 +247,7 @@
       );
     }
     if (tab === 'production') {
-      return (
-        nav +
-        list(
-          root,
-          m.formulas,
-          [
-            col('Receta', (r) => r.nombre),
-            col('Producto', (r) => r.productoNombre),
-            col('Cantidad base', (r) => r.cantidadBase),
-            col('Estado', status, true),
-            col(
-              'Acciones',
-              (r) =>
-                catalogActions(r, 'formulas', 'formula') +
-                (isActive(r) ? action('Producir', 'form', 'formulas', r.id, 'production') : ''),
-              true,
-            ),
-          ],
-          button('+ Receta', 'form', 'data-kind="formula"', true),
-        ) +
-        `<section class="bm-card"><h2>Lotes fabricados</h2>${tableHtml(m.productions.slice().reverse(), [col('Fecha', (r) => r.fecha), col('Producto', (r) => r.productoNombre), col('Cantidad', (r) => r.cantidadProducida), col('Costo total', (r) => money(r.costoTotal)), col('Acciones', (r) => action('Consultar', 'detail', 'producciones', r.id), true)])}</section>`
-      );
+      return nav + window.BusinessProductionUI.render(root, m, productionApi, () => '', true);
     }
     const state = window.Finanzas.state,
       businessId = m.report.business.id;
@@ -275,6 +281,19 @@
     catalogActions,
     commercialActions,
   });
+  const productionApi = {
+    E,
+    money,
+    button,
+    action,
+    col,
+    status,
+    list,
+    tableHtml,
+    catalogActions,
+    field,
+    select,
+  };
   function renderRoot(root, model) {
     const m =
       model ||
@@ -353,7 +372,12 @@
     feedback = dialog.querySelector('.bm-form-feedback');
     dialog.addEventListener('submit', submit);
     dialog.addEventListener('input', (event) => {
-      if (event.target.closest('.bm-lines')) preview();
+      if (
+        event.target.closest('.bm-lines') ||
+        dialogBody.querySelector('[data-production-preview]')
+      ) {
+        preview();
+      }
     });
     dialog.addEventListener('focusout', (event) => {
       if (event.target.matches('[data-bm-number="money"]') && event.target.value.trim()) {
@@ -367,6 +391,16 @@
       }
     });
     dialog.addEventListener('change', (event) => {
+      if (event.target.matches('[data-production-recipe]')) {
+        window.BusinessProductionUI.changeRecipe(productionApi, dialogBody);
+      }
+      if (event.target.matches('[data-production-actual-toggle]')) {
+        window.BusinessProductionUI.toggleActual(productionApi, dialogBody, event.target.checked);
+      }
+      if (event.target.name === 'labor.modalidad' && event.target.value === 'LOTE') {
+        event.target.closest('[data-prod-row]').querySelector('[name="labor.alcance"]').value =
+          'LOTE';
+      }
       if (event.target.name === 'clienteId') {
         const c = window.Finanzas.state.clientes.find((c) => c.id === event.target.value);
         const target = dialogBody.querySelector('[data-sale-customer]');
@@ -565,6 +599,20 @@
   }
   function fields(kind, r) {
     const required = 'required maxlength="200"';
+    if (
+      [
+        'formula',
+        'production',
+        'order',
+        'finalizeOrder',
+        'cancelOrder',
+        'cancelProduction',
+        'duplicateFormula',
+        'applyRecipePrice',
+      ].includes(kind)
+    ) {
+      return window.BusinessProductionUI.fields(productionApi, kind, r);
+    }
     if (['sale', 'purchase'].includes(kind)) return commercialForm(kind);
     if (['customer', 'supplier'].includes(kind)) {
       return `<div class="bm-form-grid">${field('Nombre / razón social', 'nombre', r.nombre, required)}${field(kind === 'customer' ? 'Identificación' : 'Identificación (opcional)', 'cedula', r.cedula || r.documento, kind === 'customer' ? 'required maxlength="20"' : 'maxlength="20"')}${select(
@@ -657,7 +705,7 @@
       )}</div>`;
     }
     if (kind === 'payroll') {
-      return `<div class="bm-form-grid">${select('Empleado', 'empleadoId', entityOptions('empleados'), r.id, 'required')}${amountField('Monto del pago COP', 'monto', r.salario || '')}${field('Concepto', 'concepto', 'Pago empresarial a empleado', required)}${field('Período', 'periodo', window.BusinessUtils.today().slice(0, 7), 'type="month" required')}${field('Fecha de pago', 'fecha', window.BusinessUtils.today(), 'type="date" required')}${select(
+      return `<div class="bm-form-grid">${select('Empleado', 'empleadoId', entityOptions('empleados'), r.id, 'required')}${select('Obligación de fabricación (opcional)', 'gastoProduccionId', [['', 'Pago empresarial independiente'], ...window.Finanzas.state.gastosNegocio.filter((g) => g.negocioId === window.Finanzas.state.negocioActivoId && g.empleadoId === r.id && g.esCostoProduccion && g.estado !== 'ANULADA' && Number(g.saldoPendiente) > 0).map((g) => [g.id, g.descripcion + ' · pendiente ' + money(g.saldoPendiente)])], '')}${amountField('Monto del pago COP', 'monto', r.salario || '')}${field('Concepto', 'concepto', 'Pago empresarial a empleado', required)}${field('Período', 'periodo', window.BusinessUtils.today().slice(0, 7), 'type="month" required')}${field('Fecha de pago', 'fecha', window.BusinessUtils.today(), 'type="date" required')}${select(
         'Medio de pago',
         'metodoPago',
         ['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].map((v) => [v, v]),
@@ -672,17 +720,14 @@
         'Efectivo',
       )}${field('Notas', 'notas', '')}</div>`;
     }
-    if (kind === 'formula') {
-      return `<div class="bm-form-grid">${field('Nombre de receta', 'nombre', r.nombre, required)}${select('Producto a fabricar', 'productoId', entityOptions('productos'), r.productoId, 'required')}${amountField('Cantidad base de producción', 'cantidadBase', r.cantidadBase || '1')}${field('Descripción', 'descripcion', r.descripcion)}</div><fieldset><legend>Ingredientes para la cantidad base</legend><div class="bm-lines">${(r.ingredientes?.length ? r.ingredientes : [{}]).map((i) => lineHtml(i, true)).join('')}</div>${button('+ Agregar ingrediente', 'add-line')}</fieldset>`;
-    }
-    if (kind === 'production') {
-      return `<div class="bm-form-grid">${select('Receta', 'formulaId', entityOptions('formulas'), r.id, 'required')}${amountField('Cantidad a fabricar', 'cantidad', r.cantidadBase || '')}${field('Fecha', 'fecha', window.BusinessUtils.today(), 'type="date" required')}${field('Notas', 'notas', '')}</div><p class="bm-note">Se comprueban todos los insumos antes de consumir existencias y se conserva la receta histórica del lote.</p>`;
-    }
     if (kind === 'business') {
       return `<div class="bm-form-grid">${field('Nombre del negocio', 'nombre', r.nombre, required)}${field('Actividad / tipo', 'tipo', r.tipo)}${field('Identificación / NIT', 'nit', r.nit)}${field('Correo', 'email', r.email, 'type="email"')}${field('Teléfono', 'telefono', r.telefono)}${field('Dirección', 'direccion', r.direccion)}${field('Descripción', 'descripcion', r.descripcion)}</div>`;
     }
+    if (['restoreArchived', 'purgeArchived'].includes(kind)) {
+      return `<p>${kind === 'purgeArchived' ? 'Se eliminará definitivamente del catálogo. Los registros con existencias o historial relacionado se conservan.' : 'El registro volverá a su estado anterior, conservando todos sus datos.'}</p><strong>${E(r.nombre || r.id)}</strong>${kind === 'purgeArchived' ? '<label><input type="checkbox" name="confirmar" required> Confirmo eliminar definitivamente este registro</label>' : ''}`;
+    }
     if (['cancel', 'archive', 'deleteBusiness'].includes(kind)) {
-      return `<p>${kind === 'archive' ? 'Si tiene operaciones asociadas se archivará, conservando su historial.' : kind === 'deleteBusiness' ? 'Solo se eliminan negocios sin historial y debe conservarse al menos uno.' : 'Se conservará el documento y se registrará la reversión de inventario, saldos y pagos que corresponda. Una compra consumida no puede anularse si deja existencias negativas.'}</p><strong>${E(r.nombre || r.numeroFactura || r.descripcion || r.id)}</strong>${kind === 'cancel' ? field('Motivo de anulación', 'motivo', '', required) + field('Fecha', 'fecha', window.BusinessUtils.today(), 'type="date" required') : ''}`;
+      return `<p>${kind === 'archive' ? 'Se enviará a la papelera. Puedes restaurarlo desde la última opción del menú de Mi Negocio.' : kind === 'deleteBusiness' ? 'Solo se eliminan negocios sin historial y debe conservarse al menos uno.' : 'Se conservará el documento y se registrará la reversión de inventario, saldos y pagos que corresponda. Una compra consumida no puede anularse si deja existencias negativas.'}</p><strong>${E(r.nombre || r.numeroFactura || r.descripcion || r.id)}</strong>${kind === 'cancel' ? field('Motivo de anulación', 'motivo', '', required) + field('Fecha', 'fecha', window.BusinessUtils.today(), 'type="date" required') : ''}`;
     }
     return '';
   }
@@ -708,7 +753,7 @@
     }
     const returnTo =
       dialog.open &&
-      formContext?.kind === 'purchase' &&
+      ['purchase', 'formula', 'order'].includes(formContext?.kind) &&
       !id &&
       ['product', 'supplier'].includes(kind)
         ? {
@@ -720,11 +765,15 @@
             scrollTop: dialog.scrollTop,
           }
         : null;
-    if (returnTo && kind === 'product' && !r.proveedorId) {
+    if (returnTo?.context.kind === 'purchase' && kind === 'product' && !r.proveedorId) {
       r.proveedorId = returnTo.form.querySelector('[name="proveedorId"]').value;
     }
+    const recipeOrigin =
+      document.activeElement?.closest('[data-business-section]')?.dataset.businessSection ||
+      (dialog.open ? formContext?.originSection : null);
     focusReturn = document.activeElement;
     formContext = {
+      originSection: recipeOrigin,
       kind,
       r: cloneRecord(r),
       collection: source,
@@ -746,11 +795,19 @@
       income: 'Ingreso adicional',
       payment: 'Registrar pago',
       payroll: 'Pago a empleado',
-      formula: 'Receta de producción',
+      formula: 'Receta',
       production: 'Fabricar lote',
+      order: 'Orden de producción',
+      finalizeOrder: 'Finalizar fabricación',
+      cancelOrder: 'Cancelar orden de producción',
+      cancelProduction: 'Revertir lote fabricado',
+      duplicateFormula: 'Duplicar receta',
+      applyRecipePrice: 'Confirmar precio sugerido',
       business: 'Datos del negocio',
       cancel: 'Anular operación',
-      archive: 'Eliminar o archivar',
+      archive: 'Enviar a la papelera',
+      restoreArchived: 'Restaurar registro',
+      purgeArchived: 'Eliminar definitivamente',
       deleteBusiness: 'Eliminar negocio',
     }[kind];
     dialogBody.innerHTML = `<form class="bm-form">${fields(kind, r)}<footer class="bm-form-actions">${button('Cancelar', 'close')}<button class="bm-primary" type="submit">${['cancel', 'archive', 'deleteBusiness'].includes(kind) ? 'Confirmar' : 'Guardar y confirmar'}</button></footer></form>`;
@@ -766,6 +823,20 @@
     dialogBody.replaceChildren(saved.form);
     dialog.querySelector('h2').textContent = saved.title;
     feedback.textContent = '';
+    if (['formula', 'order'].includes(saved.context.kind)) {
+      const product = dialogBody.querySelector('[name="productoId"]');
+      if (product) {
+        const previous = product.value;
+        product.replaceChildren(
+          new Option('Selecciona…', ''),
+          ...entities('productos').map((p) => new Option(p.nombre, p.id)),
+        );
+        product.value = record?.id || previous;
+      }
+      preview();
+      dialog.scrollTop = saved.scrollTop;
+      return;
+    }
     // Refresh catalogs without replacing the in-progress purchase or its operation key.
     const supplier = dialogBody.querySelector('[name="proveedorId"]'),
       previousSupplier = supplier.value;
@@ -828,6 +899,14 @@
     });
   }
   function preview() {
+    if (dialogBody?.querySelector('[data-production-preview]')) {
+      return window.BusinessProductionUI.preview(
+        productionApi,
+        dialogBody,
+        formContext.kind,
+        formContext.r,
+      );
+    }
     const out = dialogBody?.querySelector('.bm-preview');
     if (!out) return;
     if ([...dialogBody.querySelectorAll('[data-bm-product]')].every((input) => !input.value)) {
@@ -895,7 +974,9 @@
       }
       delete data.unidadPersonalizada;
       if (['sale', 'purchase'].includes(ctx.kind)) data.detalles = lines();
-      if (ctx.kind === 'formula') data.ingredientes = lines(true);
+      if (['formula', 'production', 'order'].includes(ctx.kind)) {
+        Object.assign(data, window.BusinessProductionUI.collect(dialogBody, ctx.kind, ctx.r));
+      }
     } catch (e) {
       feedback.textContent = e.message;
       feedback.focus();
@@ -915,7 +996,24 @@
       delete data.id;
       delete data.revision;
     }
-    if (['cancel', 'archive', 'deleteBusiness'].includes(ctx.kind)) {
+    if (ctx.kind === 'order' && ctx.collection !== 'ordenesProduccion') {
+      delete data.id;
+      delete data.revision;
+    }
+    if (
+      [
+        'cancel',
+        'archive',
+        'deleteBusiness',
+        'restoreArchived',
+        'purgeArchived',
+        'finalizeOrder',
+        'cancelOrder',
+        'cancelProduction',
+        'duplicateFormula',
+        'applyRecipePrice',
+      ].includes(ctx.kind)
+    ) {
       Object.assign(data, {
         id: ctx.r.id,
         collection: ctx.collection,
@@ -943,12 +1041,23 @@
       payroll: 'payroll',
       formula: 'saveFormula',
       production: 'production',
+      order: 'saveProductionOrder',
+      finalizeOrder: 'finalizeProductionOrder',
+      cancelOrder: 'cancelProductionOrder',
+      cancelProduction: 'cancelProduction',
+      duplicateFormula: 'duplicateFormula',
+      applyRecipePrice: 'applyRecipePrice',
       business: 'saveBusiness',
       cancel: 'cancel',
       archive: 'archive',
+      restoreArchived: 'restoreArchived',
+      purgeArchived: 'purgeArchived',
       deleteBusiness: 'deleteBusiness',
       payment: ctx.collection === 'ventas' ? 'paySale' : 'payPurchase',
     }[ctx.kind];
+    if (ctx.kind === 'purgeArchived') {
+      data.confirmar = dialogBody.querySelector('[name="confirmar"]').checked;
+    }
     busy = true;
     dialog.setAttribute('aria-busy', 'true');
     feedback.textContent = 'Guardando…';
@@ -975,12 +1084,31 @@
         purchase: ['inventory'],
         expense: ['expenses', 'expenses'],
         income: ['expenses', 'incomes'],
-        formula: ['management', 'production'],
+        formula: ['products', 'recipes'],
+        duplicateFormula: ['products', 'recipes'],
+        applyRecipePrice: ['products', 'costs'],
+        order: ['products', 'production-history'],
+        finalizeOrder: ['products', 'production-history'],
+        cancelOrder: ['products', 'production-history'],
+        cancelProduction: ['products', 'production-history'],
         production: ['management', 'production'],
         business: ['dashboard'],
         deleteBusiness: ['dashboard'],
       };
-      if (destinations[ctx.kind]) navigate(...destinations[ctx.kind]);
+      const recipeDestination = {
+        formula: 'recipes',
+        duplicateFormula: 'recipes',
+        applyRecipePrice: 'costs',
+        order: 'production-history',
+        finalizeOrder: 'production-history',
+        cancelOrder: 'production-history',
+        cancelProduction: 'production-history',
+      }[ctx.kind];
+      if (recipeDestination && ctx.originSection === 'management') {
+        document.querySelector('[data-business-section="management"]').dataset.recipeTab =
+          recipeDestination;
+        navigate('management', 'production');
+      } else if (destinations[ctx.kind]) navigate(...destinations[ctx.kind]);
       else renderAll();
       window.BusinessReportsView.render(window.Finanzas, window.Finanzas.getNegocioActivo());
       notice(out.message || 'Guardado y verificado en el almacenamiento local.');
@@ -1060,6 +1188,7 @@
           : ['stock', 'stockMinimo'].includes(key)
             ? window.BusinessProductUnits.formatQuantity(r[key], r.unidadMedida)
             : r[key];
+    const productionDetails = window.BusinessProductionUI.details(productionApi, r);
     const paymentRows = [
       ...(window.Finanzas.state.pagosVenta || []),
       ...(window.Finanzas.state.pagosCompra || []),
@@ -1081,7 +1210,7 @@
       .map(([k, label]) => `<div><dt>${label}</dt><dd>${E(detailValue(k))}</dd></div>`)
       .join(
         '',
-      )}</dl>${r.detalles?.length ? `<h3>Detalle histórico</h3>${tableHtml(r.detalles, [col('Producto', (l) => l.productoNombre), col('Cantidad', (l) => l.cantidad), col('Precio', (l) => money(l.precioUnitario)), col('Subtotal', (l) => money(l.subtotal))])}` : ''}${r.ingredientes?.length ? `<h3>Ingredientes</h3>${tableHtml(r.ingredientes, [col('Insumo', (i) => i.materiaPrimaNombre), col('Cantidad', (i) => i.cantidadRequerida)])}` : ''}${linked.length ? `<h3>Operaciones asociadas</h3>${tableHtml(linked, [col('Fecha', (v) => v.fecha), col('Referencia', (v) => v.numeroFactura || v.id), col('Total', (v) => money(v.total)), col('Saldo', (v) => money(v.saldoPendiente))])}` : ''}${paymentRows.length ? `<h3>Historial de pagos</h3>${tableHtml(paymentRows, [col('Fecha', (p) => p.fecha), col('Monto', (p) => money(p.monto)), col('Medio', (p) => p.metodoPago)])}` : ''}${r.anulacion ? `<p class="bm-note">Anulación: ${E(r.anulacion.fecha)} · ${E(r.anulacion.motivo)}</p>` : ''}<details><summary>Auditoría de este registro</summary><ul>${
+      )}</dl>${productionDetails}${r.detalles?.length ? `<h3>Detalle histórico</h3>${tableHtml(r.detalles, [col('Producto', (l) => l.productoNombre), col('Cantidad', (l) => l.cantidad), col('Precio', (l) => money(l.precioUnitario)), col('Subtotal', (l) => money(l.subtotal))])}` : ''}${r.ingredientes?.length ? `<h3>Ingredientes</h3>${tableHtml(r.ingredientes, [col('Insumo', (i) => i.materiaPrimaNombre), col('Cantidad', (i) => i.cantidadRequerida)])}` : ''}${linked.length ? `<h3>Operaciones asociadas</h3>${tableHtml(linked, [col('Fecha', (v) => v.fecha), col('Referencia', (v) => v.numeroFactura || v.id), col('Total', (v) => money(v.total)), col('Saldo', (v) => money(v.saldoPendiente))])}` : ''}${paymentRows.length ? `<h3>Historial de pagos</h3>${tableHtml(paymentRows, [col('Fecha', (p) => p.fecha), col('Monto', (p) => money(p.monto)), col('Medio', (p) => p.metodoPago)])}` : ''}${r.anulacion ? `<p class="bm-note">Anulación: ${E(r.anulacion.fecha)} · ${E(r.anulacion.motivo)}</p>` : ''}<details><summary>Auditoría de este registro</summary><ul>${
       (window.Finanzas.state.businessLedger?.audit || [])
         .filter((a) => a.recordId === id)
         .map((a) => `<li>${E(a.at)} · ${E(a.action)} · ${E(a.actor)}</li>`)
@@ -1160,8 +1289,13 @@
         { bm: command, kind, collection, id } = b.dataset;
       try {
         if (command === 'close') closeForm();
-        else if (command === 'navigate') navigate(b.dataset.section, b.dataset.tab);
-        else if (command === 'form') form(kind, id, collection);
+        else if (command === 'navigate') {
+          if (b.dataset.recipeTab) {
+            document.querySelector('[data-business-section="management"]').dataset.recipeTab =
+              b.dataset.recipeTab;
+          }
+          navigate(b.dataset.section, b.dataset.tab);
+        } else if (command === 'form') form(kind, id, collection);
         else if (command === 'detail') detail(collection, id);
         else if (command === 'archive' || command === 'cancel') form(command, id, collection);
         else if (command === 'invoice') window.InvoiceUI.open(id);
@@ -1178,7 +1312,13 @@
           );
         } else if (command === 'print') printRecord(collection, id);
         else if (command === 'download-sale') downloadSale(id);
-        else if (command === 'tab') {
+        else if (command === 'recipe-tab') {
+          root.dataset.recipeTab = b.dataset.tab;
+          root.dataset.query = '';
+          root.dataset.filter = 'ALL';
+          root.dataset.page = 1;
+          renderRoot(root);
+        } else if (command === 'tab') {
           root.dataset.tab = b.dataset.tab;
           root.dataset.query = '';
           root.dataset.page = 1;
@@ -1189,7 +1329,10 @@
         } else if (command === 'export') exportRows(root);
         else if (command === 'alerts') alerts();
         else if (command === 'actions') actions();
-        else if (command === 'add-line') {
+        else if (command.startsWith('production-')) {
+          window.BusinessProductionUI.handle(productionApi, dialogBody, command, b);
+          preview();
+        } else if (command === 'add-line') {
           dialogBody
             .querySelector('.bm-lines')
             .insertAdjacentHTML('beforeend', lineHtml({}, formContext.kind === 'formula'));
@@ -1221,6 +1364,11 @@
       const root = event.target.closest('[data-business-section]');
       if (!root) return;
       try {
+        if (event.target.matches('[data-production-filter]')) {
+          root.dataset[event.target.dataset.productionFilter] = event.target.value;
+          root.dataset.page = 1;
+          renderRoot(root);
+        }
         if (event.target.matches('[data-bm-filter]')) {
           root.dataset.filter = event.target.value;
           root.dataset.page = 1;
@@ -1244,6 +1392,15 @@
       root.dataset.query = '';
       root.dataset.page = 1;
       root.dataset.filter = 'ALL';
+      for (const key of [
+        'productionProduct',
+        'productionRecipe',
+        'productionWorker',
+        'productionFrom',
+        'productionTo',
+      ]) {
+        delete root.dataset[key];
+      }
     });
     renderAll();
     window.BusinessReportsView.render(window.Finanzas, window.Finanzas.getNegocioActivo());

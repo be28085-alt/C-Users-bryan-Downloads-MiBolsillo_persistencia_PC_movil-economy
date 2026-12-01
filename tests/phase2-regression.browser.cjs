@@ -1,3 +1,4 @@
+// Ejecuta una regresión de navegador sobre los contratos funcionales de fase 2.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

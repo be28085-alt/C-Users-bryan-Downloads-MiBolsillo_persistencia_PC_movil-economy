@@ -1,3 +1,4 @@
+// Comprueba contratos funcionales incluidos en la fase 2 del proyecto.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

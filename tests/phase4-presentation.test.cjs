@@ -1,3 +1,4 @@
+// Verifica presentación, recursos y contratos de interfaz definidos en fase 4.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

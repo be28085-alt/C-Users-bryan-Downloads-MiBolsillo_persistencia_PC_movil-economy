@@ -1,3 +1,4 @@
+// Verifica controles y endurecimientos aplicados al servidor y su configuración.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

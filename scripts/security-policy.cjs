@@ -1,3 +1,4 @@
+// Define límites HTTP, identidad de solicitud y controles compartidos de seguridad.
 'use strict';
 const net = require('node:net');
 const { timingSafeEqual } = require('node:crypto');

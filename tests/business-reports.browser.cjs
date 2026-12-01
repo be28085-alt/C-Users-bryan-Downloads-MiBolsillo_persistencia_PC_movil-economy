@@ -1,4 +1,4 @@
-// Optional browser verification: node tests/business-reports.browser.cjs (requires Playwright).
+// Prueba con navegador filtros, informes y presentación de datos empresariales.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

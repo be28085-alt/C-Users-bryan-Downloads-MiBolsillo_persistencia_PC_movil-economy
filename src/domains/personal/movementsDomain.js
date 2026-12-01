@@ -68,14 +68,15 @@
      * @returns {number} Saldo neto actual.
      */
     calcularSaldoTotal(saldoInicial = 0, movimientos = []) {
-      const base = Number(saldoInicial) || 0;
-      let total = base;
+      const base = Number(saldoInicial) ? saldoInicial : 0;
+      const amounts = [base];
+      const expenses = [];
       (movimientos || []).forEach((m) => {
-        const val = Number(m.valor) || 0;
-        if (m.tipo === 'INGRESO') total += val;
-        else if (m.tipo === 'GASTO') total -= val;
+        const val = Number(m.valor) ? m.valor : 0;
+        if (m.tipo === 'INGRESO') amounts.push(val);
+        else if (m.tipo === 'GASTO') expenses.push(val);
       });
-      return Math.round((total + Number.EPSILON) * 100) / 100;
+      return window.FinanzasDecimal.sum(amounts, 2, expenses);
     },
 
     /**
@@ -84,17 +85,17 @@
      * @returns {{ingresos: number, gastos: number, balance: number}}
      */
     calcularResumenPeriodo(movimientos = []) {
-      let ingresos = 0;
-      let gastos = 0;
+      const incomeAmounts = [];
+      const expenseAmounts = [];
       (movimientos || []).forEach((m) => {
-        const val = Number(m.valor) || 0;
-        if (m.tipo === 'INGRESO') ingresos += val;
-        else if (m.tipo === 'GASTO') gastos += val;
+        const val = Number(m.valor) ? m.valor : 0;
+        if (m.tipo === 'INGRESO') incomeAmounts.push(val);
+        else if (m.tipo === 'GASTO') expenseAmounts.push(val);
       });
       return {
-        ingresos: Math.round((ingresos + Number.EPSILON) * 100) / 100,
-        gastos: Math.round((gastos + Number.EPSILON) * 100) / 100,
-        balance: Math.round((ingresos - gastos + Number.EPSILON) * 100) / 100,
+        ingresos: window.FinanzasDecimal.sum(incomeAmounts),
+        gastos: window.FinanzasDecimal.sum(expenseAmounts),
+        balance: window.FinanzasDecimal.sum(incomeAmounts, 2, expenseAmounts),
       };
     },
 

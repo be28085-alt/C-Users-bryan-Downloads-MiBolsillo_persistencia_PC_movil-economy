@@ -1,3 +1,4 @@
+// Comprueba exclusiones y protección de respaldos, bases y datos privados.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

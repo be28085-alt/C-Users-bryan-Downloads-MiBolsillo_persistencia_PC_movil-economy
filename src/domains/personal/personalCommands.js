@@ -19,7 +19,7 @@
     ) {
       throw new Error('El importe debe ser positivo y estar dentro del límite permitido.');
     }
-    const rounded = Math.round((number + Number.EPSILON) * 100) / 100;
+    const rounded = window.FinanzasDecimal.round(number);
     if (!permitirCero && rounded === 0) throw new Error('El importe mínimo es 0,01 COP.');
     return rounded;
   }
@@ -105,7 +105,7 @@
       if (!meta) throw new Error('La meta no pertenece a tus datos actuales.');
       const baseMeta = window.PersonalGoalsDomain.normalizar(meta);
       const valor = importe(monto);
-      const nuevoActual = importe(baseMeta.montoActual + valor);
+      const nuevoActual = importe(window.FinanzasDecimal.sum([baseMeta.montoActual, valor]));
       baseMeta.montoActual = nuevoActual;
       baseMeta.ahorrado = nuevoActual;
       baseMeta.objetivo = Number(baseMeta.montoObjetivo ?? baseMeta.objetivo ?? 0) || 0;

@@ -1,3 +1,4 @@
+// Verifica editar/eliminar movimientos en PC y móvil, incluidos fallos y IDs ajenos.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { app } = require('./helpers/browser-core.cjs');
