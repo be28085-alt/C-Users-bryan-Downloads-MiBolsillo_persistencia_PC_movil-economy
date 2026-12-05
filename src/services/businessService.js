@@ -90,6 +90,7 @@
               saveSupplier: 'proveedores',
               saveEmployee: 'empleados',
               saveFormula: 'formulas',
+              saveRecipePricing: 'formulas',
               saveExpense: 'gastosNegocio',
               saveIncome: 'ingresosNegocio',
               saveBusiness: 'negocios',

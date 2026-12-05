@@ -155,6 +155,60 @@ test('un puerto ajeno o una base distinta no producen caída silenciosa a otro a
   assert.equal(fs.existsSync(dbPath + '.other'), false);
 });
 
+test('el lanzador puede cambiar solo el puerto y mantener la misma base y cuenta', async (t) => {
+  const fixture = database(t),
+    dbPath = fixture.path;
+  const owner = await startDesktop({ dbPath, port: 0 });
+  fixture.after(() => owner.close());
+  const unrelated = http.createServer((req, res) => res.end('Otro servicio'));
+  await new Promise((resolve) => unrelated.listen(0, '127.0.0.1', resolve));
+  fixture.after(
+    () =>
+      new Promise((resolve) => {
+        unrelated.close(resolve);
+        unrelated.closeAllConnections();
+      }),
+  );
+  const response = await fetch(owner.url + 'api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      nombre: 'Cuenta ficticia',
+      email: randomUUID() + '@example.test',
+      password: 'Cuenta-ficticia-2026',
+    }),
+  });
+  assert.equal(response.status, 201);
+  const cookie = response.headers.get('set-cookie').split(';')[0];
+  const before = await (
+    await fetch(owner.url + 'api/storage', { headers: { Cookie: cookie } })
+  ).json();
+  const fallback = await startDesktop({
+    dbPath,
+    port: unrelated.address().port,
+    allowPortFallback: true,
+  });
+  fixture.after(() => fallback.close());
+  assert.equal(fallback.database, dbPath);
+  assert.equal(fallback.ownsServer, true);
+  assert.notEqual(new URL(fallback.url).port, String(unrelated.address().port));
+  assert.deepEqual(
+    await (await fetch(fallback.url + 'api/storage', { headers: { Cookie: cookie } })).json(),
+    before,
+  );
+  assert.equal(
+    await (await fetch('http://127.0.0.1:' + unrelated.address().port)).text(),
+    'Otro servicio',
+  );
+  const attached = await startDesktop({
+    dbPath,
+    port: owner.server.address().port,
+    allowPortFallback: true,
+  });
+  assert.equal(attached.ownsServer, false);
+  assert.equal(attached.url, owner.url);
+});
+
 test(
   'el proceso auxiliar cierra solo su servidor al cerrar la aplicación Qt',
   { timeout: 10000 },

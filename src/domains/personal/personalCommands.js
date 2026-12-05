@@ -48,6 +48,7 @@
       const period = window.parseFechaLocal(fecha);
       next.periodoAnio = period.getFullYear();
       next.periodoMes = period.getMonth();
+      window.PersonalPlanningDomain.materialize(next);
       return nuevo;
     },
 

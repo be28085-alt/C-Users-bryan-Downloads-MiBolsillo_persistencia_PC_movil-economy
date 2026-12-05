@@ -1,56 +1,87 @@
 # MiBolsillo para Android y Google Play
 
-El proyecto Android Capacitor está en `android/` y conserva las fuentes HTML de MiBolsillo. La entrada actual muestra el acceso a la cuenta; con backend disponible, una sola pantalla financiera se adapta al ancho sin selector ni recarga. El APK independiente todavía necesita integrar el backend de cuentas/SQLite nativo o una API segura: no está listo para utilizar las cuentas localmente ni para publicar. Consulte [Cuentas y migración](CUENTAS_Y_MIGRACION.md).
+Actualizado: 3 de diciembre de 2026. **El primer objetivo todavía NO está cumplido:** falta verificar registro, login y guardado en un Android instalado contra una API HTTPS accesible por Internet. No se dispone de URL/hosting confirmado, Java/SDK ni teléfono en esta sesión. No se publicó ni migró información real.
 
-## Estado comprobado
+## Diagnóstico y arquitectura inicial
 
-- El empaquetador `scripts/build-android-web.cjs` copia la entrada adaptable y las dependencias declaradas por ambas interfaces a `dist/android-web/`. Los módulos financieros se incluyen sin reescribirlos. No incluye código archivado, pruebas, SQL ni archivos personales.
-- Chart.js y su licencia se incluyen localmente. Las páginas empaquetadas usan fuentes del sistema para evitar depender de Google Fonts al arrancar. Los HTML web originales se conservan.
-- Capacitor carga el contenido incluido desde `https://localhost`, sin servidor remoto ni HTTP inseguro. Mantener ese origen en futuras versiones evita cambiar accidentalmente el almacenamiento local.
-- El [servidor local SQLite](SQLITE.md) guarda estados separados por usuario en el computador. No se incluye en Android. El paquete estático sin API de acceso muestra el error de conexión y bloquea las finanzas privadas; no utiliza `localStorage` como sustituto de una cuenta autenticada. La integración nativa y su migración siguen pendientes.
-- Proyecto nativo generado y sincronizado. Android mínimo: API 24; compilación y destino: API 36. Nombre provisional: MiBolsillo; identificador provisional: `com.mibolsillo.app`.
-- La compilación de APK se intentó, pero este equipo no dispone de Java/JAVA_HOME ni se encontró el SDK Android. No se ha generado un APK/AAB ni probado la aplicación en un dispositivo Android.
-- Verificación: 58 pruebas Node y las comprobaciones de compatibilidad aprobadas. Sobre el paquete web se verificaron en Chrome los flujos personales y empresariales completos de PC (1366 px) y móvil (390 px), incluida persistencia tras recarga, operaciones, descargas y cambio de plataforma. Estas pruebas no sustituyen la comprobación en Android WebView.
+- `package.json`: `build:android-web` empaqueta HTML/JS/CSS; no transpila los módulos financieros. `scripts/build-android-web.cjs` copia recursos declarados, Chart.js local y licencias a `dist/android-web`, excluyendo backend, SQL, pruebas y datos.
+- `capacitor.config.json`: `webDir=dist/android-web`, origen interno `https://localhost`. No se establece `server.url`: la interfaz sigue incluida en la app.
+- `src/utils/apiEnvironment.js`: web del mismo origen. El empaquetador genera este archivo únicamente en la salida Android con `MIBOLSILLO_ANDROID_API_ORIGIN` (origen HTTPS remoto sin `/api`, ruta ni barra final). No se cambia el archivo fuente para cada servidor.
+- `src/utils/apiClient.js`: resuelve únicamente `/api/`, envía cookies y rechaza redirecciones. Se carga antes del acceso y de sus consumidores tanto en PC como en móvil. Los clientes de sesión, respaldos y SQLite reutilizan ese transporte; las reglas de dominio no conocen HTTP.
+- `src/ui/shared/authGuard.js`: en el paquete remoto obtiene `/api/config` autenticado antes de cargar consumidores síncronos. Una lectura fallida no habilita datos de demostración ni otro almacén.
+- `scripts/serve-sqlite.cjs`, `scripts/auth-store.cjs`: autenticación existente, sesión por cookie HttpOnly, control de cuenta en servidor. `scripts/backend/storage-controller.cjs`: escritura con CSRF, revisión, recibo de idempotencia y autorización transaccional. Datos en SQLite **del servidor**, nunca SQLite nativo Android en esta versión.
+- `scripts/backend/android-origin.cjs`, `scripts/security-policy.cjs`: acceso desde `https://localhost` habilitado solo con `MIBOLSILLO_ANDROID_ACCESS=1`, producción autenticada y proxy TLS autorizado. CORS admite origen exacto, métodos/encabezados limitados, credenciales y preflight; no usa comodín ni sustituye permisos/CSRF. Sin habilitarlo se conserva el rechazo entre orígenes.
+- Con acceso Android las cookies usan `Secure; HttpOnly; SameSite=None`; sin ese acceso conservan `SameSite=Strict`. No se guardan tokens en localStorage/Preferences. `MainActivity.java` permite cookies entre orígenes para su WebView y las descarga a almacenamiento al pausar; respaldo automático Android deshabilitado. El comportamiento real tras cierre forzado/actualización debe probarse en dispositivo. Si luego se adoptan tokens persistentes, requerirán almacenamiento cifrado respaldado por Android Keystore; no añadirlos a preferencias sin cifrar.
+- `android/app/build.gradle`, `android/variables.gradle`: identificador provisional `com.mibolsillo.app`, versión `0.1.0`/código `1`, mínimo API 24, compile/target API 36. Confirmar identidad antes de la primera publicación; cada actualización necesita código mayor y la misma identidad/firma.
 
-## Preparación y compilación
+Esta primera versión requiere Internet para acceder y escribir. El servidor del PC deja de ser necesario **solo cuando el backend esté desplegado y probado fuera de ese equipo**. No se encontró manifiesto de hosting ni acceso a su configuración; no se afirma que el alojamiento actual soporte Node/SQLite persistente.
 
-Instale Android Studio compatible con Capacitor 8, su JDK y el SDK Android 36. Configure `JAVA_HOME` y la ubicación del SDK. Instale las dependencias JavaScript con `pnpm install --frozen-lockfile` usando pnpm 11.25.0 y Node.js compatible con Capacitor 8. También es posible utilizar npm, aunque el archivo de bloqueo de este repositorio corresponde a pnpm.
+## API y hosting: antes del teléfono
 
-Desde la raíz:
+Se necesita un proceso Node compatible con `node:sqlite` y Argon2 del proyecto, no un hosting de archivos estáticos. El diseño actual requiere una instancia escritora y un volumen privado persistente, fuera del directorio que reemplazan los despliegues. SQLite y sus WAL/SHM no deben residir en almacenamiento efímero ni compartirse sin garantías entre réplicas.
 
-```sh
-npm run android:sync
+Configurar en el servidor (no en recursos estáticos): `MIBOLSILLO_ENV=production`, `MIBOLSILLO_HOST=127.0.0.1`, `MIBOLSILLO_PUBLIC_ORIGIN=https://dominio-real`, `MIBOLSILLO_ANDROID_ACCESS=1`, `MIBOLSILLO_DB_PATH` apuntando al volumen persistente y proxies de IP explícitas mediante `MIBOLSILLO_TRUSTED_PROXIES`. El proxy HTTPS debe alcanzar el proceso en loopback y sobrescribir Host, X-Forwarded-Proto y X-Forwarded-For; no confiar en esos campos del cliente. Plataformas con proxy externo o contenedores separados necesitan adaptar esa topología sin relajar las guardas. Limitar permisos al usuario del servicio y mantener bases/respaldos fuera del árbol público.
+
+**Pendiente de verificar en hosting autorizado:** registrar cuenta ficticia, guardar un ingreso, reiniciar proceso, volver a desplegar y comprobar cuenta/saldo. Confirmar que el volumen permanece montado en la misma ruta; no basta con declarar una variable. Respaldos por cuenta y restauración ya usan la API protegida y snapshot previo; la suite incluye pruebas aisladas. Para recuperación completa del servidor: generar una instantánea SQLite consistente (no copiar solo el archivo principal abierto con WAL), guardar copia privada fuera del host, probar integridad/restauración en un volumen aislado y comparar cuentas/saldos. Luego, con autorización, detener escritores, restaurar la instantánea y reiniciar. El ensayo real de desastre y la retención externa están pendientes.
+
+Para trasladar una instalación local, conservar la base original, tomar primero una copia consistente, ensayar en una instancia aislada con autorización explícita de propietario, verificar identidades y resultados y solo después acordar el corte. No asignar registros históricos a una cuenta remota por coincidencia de correo, ni sobrescribir datos remotos. Consulte `CUENTAS_Y_MIGRACION.md` y `MIGRACIONES.md`; no se ejecutó migración alguna.
+
+## PowerShell: preparar y compilar
+
+Instalar Android Studio, JDK compatible con Capacitor 8/Gradle y SDK 36. Desde la raíz del repositorio, usando la URL real proporcionada por el responsable del servicio:
+
+```powershell
+$env:MIBOLSILLO_ANDROID_API_ORIGIN = Read-Host 'Origen HTTPS real de la API (sin barra final)'
+npm run android:sync:remote
 npm run android:open
 ```
 
-`android:sync` reconstruye los recursos y actualiza el proyecto nativo. Ejecútelo cada vez que cambie la web; no edite los recursos generados dentro de `android/app/src/main/assets/public/`.
+`android:sync:remote` rechaza una URL ausente, HTTP, credenciales, rutas o localhost antes de empaquetar. `android:sync` permite empaquetar sin API para inspección y avisa que el acceso no funcionará. No editar `android/app/src/main/assets/public` ni habilitar HTTP inseguro para saltarse TLS.
 
-Para una compilación de prueba en Windows, desde `android/`:
+Si Java/SDK no están en PATH, ajustar las rutas de la instalación propia:
 
 ```powershell
-.\gradlew.bat assembleDebug
+$env:JAVA_HOME = Read-Host 'Ruta del JDK instalado (ejemplo: carpeta jbr de Android Studio)'
+$env:ANDROID_HOME = Read-Host 'Ruta del SDK Android instalado'
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+.\android\gradlew.bat -p android assembleDebug
+adb devices
+adb install -r .\android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
-Con Android Studio y un teléfono/emulador, verifique los flujos antes de preparar un lanzamiento firmado. Google Play utiliza el paquete de distribución AAB; Android Studio permite generarlo con su asistente de firma. Las claves de firma no se guardan en Git.
+APK esperado si compila: `android/app/build/outputs/apk/debug/app-debug.apk`. No se generó en esta sesión: Gradle se detuvo por falta de Java/JAVA_HOME. Ninguna prueba de Chromium acredita Android WebView.
 
-## Trabajo pendiente antes de distribuir
+## Aceptación obligatoria en dispositivo e Internet
 
-El objetivo de persistencia en Android es guardar en SQLite nativo y sincronizar con una cuenta en la nube. La arquitectura, migración, respaldos y fases pendientes se describen en el [plan de almacenamiento local y en la nube](ALMACENAMIENTO_LOCAL_Y_NUBE.md). El servidor SQLite para uso web local ya tiene una implementación separada; SQLite nativo Android y la nube todavía no están implementados.
+Con datos ficticios y datos móviles (Wi-Fi del PC apagado), registrar cuenta e iniciar sesión. Guardar ingreso de **50.000 COP**, cerrar completamente, abrir y comprobar una sola fila y saldo. Entrar desde web del servidor con esa cuenta y comparar; iniciar otra cuenta y comprobar aislamiento. Cortar conexión al guardar, conservar el formulario y reintentar la misma intención; si la respuesta se perdió después del COMMIT debe recuperarse, sin crear otra fila. Nunca interpretar un timeout como rollback.
 
-1. Confirmar identificador definitivo, titular y nombre comercial antes de la primera publicación. El identificador actual es provisional y no acredita disponibilidad en Google Play.
-2. Probar en Android todas las funciones personales y empresariales, el teclado, el botón Atrás, la rotación, la pantalla completa, Web Locks y el funcionamiento sin red.
-3. Adaptar y probar las descargas CSV/JSON/PDF/XML, las ventanas de consulta y la impresión. Actualmente usan APIs del navegador; su funcionamiento en Chrome de escritorio no demuestra que funcionen en Android WebView. No se han eliminado estas acciones.
-4. Validar la persistencia tras cerrar, reiniciar y actualizar la app; definir copias/restauración y si se necesita almacenamiento nativo. Los datos del navegador web no se transfieren automáticamente a la instalación Android. No hay sincronización entre dispositivos.
-5. Sustituir los iconos y recursos de lanzamiento de la plantilla; preparar ficha, capturas, contacto, política de privacidad y declaraciones de datos según el funcionamiento final.
-   Preparar también la bienvenida y el estado inicial para nuevos usuarios: la web actual incluye datos personales de demostración.
-6. Crear/verificar la cuenta de Play Console, firmar el AAB y realizar las pruebas exigidas antes de solicitar publicación. La aprobación depende de Google.
+Instalar un APK actualizado sobre el anterior con `adb install -r`, misma clave/identificador y `versionCode` superior; recuperar sesión vigente o reautenticar y comprobar datos. Probar expiración/revocación, logout, botón Atrás, giro, descargas CSV/JSON/PDF/XML y restauración. El servidor mantiene expiración absoluta/inactividad: una cookie persistente no promete sesión indefinida.
 
-Al 14-11-2026, la documentación de Google exige API 36 para nuevas apps Android de teléfonos. Las cuentas personales creadas después del 13-11-2023 deben completar una prueba cerrada con al menos 12 participantes durante 14 días continuos antes de solicitar acceso a producción. Compruebe las exigencias de su cuenta al presentar la app.
+**Recuperación por código implementada, activación SMTP pendiente.** Registro y recuperación comparten el correo transaccional del servidor. Ver [VERIFICACION_CORREO.md](VERIFICACION_CORREO.md) para esquema explícito, secretos y pruebas con buzón ficticio. Falta comprobar entrega real y Android instalado.
 
-## Fuentes
+Para edición offline futura: SQLite nativo, migraciones versionadas, protección de datos, cola persistente de intenciones por cuenta, idempotencia compartida, resolución explícita de conflictos, cierre de sesión y reanudación seguros. No convertir el caché del navegador en un segundo almacén financiero. Ver `ALMACENAMIENTO_LOCAL_Y_NUBE.md` como evolución, no como arquitectura ya implementada.
 
-- [Instalación y entorno de Capacitor](https://capacitorjs.com/docs/getting-started/environment-setup)
-- [Configuración de Capacitor](https://capacitorjs.com/docs/config)
-- [Publicación de Capacitor en Google Play](https://capacitorjs.com/docs/android/deploying-to-google-play)
-- [Nivel de API exigido por Google Play](https://support.google.com/googleplay/android-developer/answer/11926878)
-- [Pruebas para cuentas personales nuevas](https://support.google.com/googleplay/android-developer/answer/14151465)
+## Google Play: preparación, sin publicación
+
+En Android Studio: **Build → Generate Signed Bundle / APK → Android App Bundle**. Crear una clave de carga con el asistente en una carpeta privada fuera del repositorio, contraseña en gestor seguro y copia de recuperación. `.jks`, `.keystore` y archivos de propiedades de firma están ignorados. No compartir contraseñas ni imprimirlas en registros. Configurar **Play App Signing** en Play Console y conservar la clave de carga separada de la firma administrada por Google. El AAB firmado se entrega primero a **Pruebas internas**; instalar desde Play, ejecutar la aceptación anterior y revisar el informe previo al lanzamiento antes de solicitar producción.
+
+La política consultada el 3-12-2026 exige API 36 para nuevas apps/actualizaciones de teléfonos. Las cuentas personales creadas después del 13-11-2023 sujetas a esa política necesitan al menos 12 participantes inscritos continuamente 14 días y solicitar acceso a producción. Confirmar condiciones en la cuenta real; no se conoce su tipo ni se accedió a Play Console.
+
+Pendientes de tienda: nombre/identificador definitivos, iconos y lanzamiento propios, ficha/capturas/contacto, política de privacidad pública enlazada dentro de la app, declaración exacta de Seguridad de los datos (cuentas, información financiera, respaldos, terceros, retención y borrado), clasificación/contenido y declaración de funciones financieras. No declarar conexión bancaria ni préstamos que no existan. Crear cuenta ficticia de revisión y proporcionar instrucciones de acceso en el área privada de Play Console; no versionar sus credenciales.
+
+**Eliminación de cuenta pendiente:** implementar recorrido dentro de la app y página pública externa para solicitar eliminación, con reautenticación, revocación, borrado de datos asociados y política documentada de retención de respaldos/obligaciones. Archivar datos o cerrar sesión no es eliminar una cuenta. No afirmar cumplimiento hasta probarlo. Publicar hosting, migrar datos reales y enviar a producción en Play requieren autorización separada.
+
+## Fuentes oficiales
+
+- [Capacitor: configuración](https://capacitorjs.com/docs/v8/config)
+- [Android: CookieManager](https://developer.android.com/reference/android/webkit/CookieManager)
+- [API objetivo de Google Play](https://support.google.com/googleplay/android-developer/answer/11926878)
+- [Pruebas para cuentas personales](https://support.google.com/googleplay/android-developer/answer/14151465)
+- [Datos de usuario y privacidad](https://support.google.com/googleplay/android-developer/answer/10144311)
+- [Eliminación de cuentas](https://support.google.com/googleplay/android-developer/answer/13327111)
+- [Declaración de funciones financieras](https://support.google.com/googleplay/android-developer/answer/13849271)
+- [Firma de apps](https://developer.android.com/studio/publish/app-signing)
+
+## Evidencia de esta entrega
+
+Ver [ANDROID_VALIDACION.md](ANDROID_VALIDACION.md) para ejecuciones, resultados, limitaciones y pruebas pendientes.

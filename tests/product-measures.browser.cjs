@@ -84,11 +84,11 @@ async function flow(page, mobile, label) {
       '*{animation:none!important;transition:none!important}.toast-container,.pc-toast-container{display:none!important}',
   });
   assert.equal(await page.evaluate(() => FinanzasStorage.getBackendInfo().mode), 'sqlite');
-  assert.equal(await renderedMoney(page, 10490), '10.490.00 COP');
+  assert.equal(await renderedMoney(page, 10490), '10.490 COP');
   const view = await inventory(page, mobile);
   await view.getByRole('button', { name: '+ Producto', exact: true }).click();
   const payment = dialog(page).locator('[name="montoPagado"]');
-  assert.equal(await payment.getAttribute('placeholder'), '0.000.00');
+  assert.equal(await payment.getAttribute('placeholder'), '0');
   await payment.focus();
   assert.equal(await payment.evaluate((el) => getComputedStyle(el, '::placeholder').opacity), '0');
   assert.equal(await payment.inputValue(), '');
@@ -96,10 +96,19 @@ async function flow(page, mobile, label) {
     name: '+ Registrar proveedor',
     exact: true,
   });
+  // El cursor del paso anterior puede quedar sobre este botón al cambiar la distribución.
+  // Verificamos por separado el color en reposo y el resaltado al pasar el cursor.
+  await page.mouse.move(0, 0);
   assert.equal(
     await addSupplier.evaluate((el) => getComputedStyle(el).backgroundColor),
     'rgb(36, 87, 107)',
   );
+  await addSupplier.hover();
+  assert.equal(
+    await addSupplier.evaluate((el) => getComputedStyle(el).backgroundColor),
+    'rgb(27, 69, 86)',
+  );
+  await page.mouse.move(0, 0);
   assert.equal(await dialog(page).locator('legend').first().innerText(), 'Art\u00edculos');
   await addSupplier.click();
   await fill(page, { nombre: `Proveedor medidas ${label}`, cedula: mobile ? '940002' : '940001' });
@@ -125,7 +134,7 @@ async function flow(page, mobile, label) {
   }
   await costInput.focus();
   await costInput.pressSequentially('12abc.50');
-  assert.equal(await costInput.inputValue(), '12.50');
+  assert.equal(await costInput.inputValue(), '12,50');
   await costInput.evaluate((el) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData('text/plain', '99letters');
@@ -133,15 +142,16 @@ async function flow(page, mobile, label) {
       new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
     );
   });
-  assert.equal(await costInput.inputValue(), '12.50');
+  assert.equal(await costInput.inputValue(), '12,50');
   const stockInput = dialog(page).locator('[name="stock"]');
   await stockInput.focus();
   await stockInput.pressSequentially('23123x');
-  assert.equal(await stockInput.inputValue(), '23123');
+  assert.equal(await stockInput.inputValue(), '23.123');
   await stockInput.fill('0');
   const nameInput = dialog(page).locator('[name="nombre"]');
   await nameInput.pressSequentially('Papa123');
-  assert.equal(await nameInput.inputValue(), 'Papa');
+  // Los nombres comerciales pueden contener números; no se recortan al escribir.
+  assert.equal(await nameInput.inputValue(), 'Papa123');
   await nameInput.fill('Arroz integral');
   await dialog(page).locator('[name="sku"]').fill('PROD-123');
   assert.equal(await dialog(page).locator('[name="sku"]').inputValue(), 'PROD-123');
@@ -168,7 +178,7 @@ async function flow(page, mobile, label) {
   assert.equal(product.precioVenta, 11500);
   assert.equal(product.unidadMedida, 'KG');
   assert.equal(await dialog(page).locator('[name="precioUnitario"]').getAttribute('readonly'), '');
-  assert.equal(await dialog(page).locator('[name="precioUnitario"]').inputValue(), '10.490.00');
+  assert.equal(await dialog(page).locator('[name="precioUnitario"]').inputValue(), '10.490');
   await fill(page, { cantidad: '1,5', montoPagado: '0' });
   await page.screenshot({
     path: path.join(output, `${label.toLowerCase()}-purchase.png`),

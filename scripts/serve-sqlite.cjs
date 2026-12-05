@@ -5,6 +5,8 @@ const path = require('node:path');
 const http = require('node:http');
 const os = require('node:os');
 const { randomBytes, createHash, randomUUID } = require('node:crypto');
+const { createEmailDelivery } = require('./email-delivery.cjs');
+const { loadLocalEmail } = require('./local-email-config.cjs');
 const { openAccounts } = require('./auth-store.cjs');
 const { validateFinancialState } = require('./financial-validation.cjs');
 const { revisionOf } = require('./storage-patch.cjs');
@@ -22,6 +24,8 @@ const { validEnvelope } = require('./backend/state-envelope.cjs');
 const { send, readJSON } = require('./backend/http-transport.cjs');
 const { handleStorage } = require('./backend/storage-controller.cjs');
 const { createPublicCompression } = require('./backend/public-compression.cjs');
+
+const { allowAndroidRequest } = require('./backend/android-origin.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const AUTH_BODY_MAX_BYTES = 16 * 1024;
@@ -86,6 +90,7 @@ function createServer({
   requireAuth = true,
   backupOptions = {},
   security = {},
+  email = {},
 } = {}) {
   const policy = securityPolicy(security, host, requireAuth);
   root = path.resolve(root);
@@ -97,9 +102,18 @@ function createServer({
     accounts = requireAuth
       ? openAccounts(store.db, dbPath, {
           secureCookies: policy.production,
+          crossSiteCookies: policy.androidAccess,
           sessionSeconds: policy.sessionSeconds,
           idleMs: policy.idleMs,
           maxSessions: policy.maxSessions,
+          emailOptions:
+            (email.enabled ?? process.env.MIBOLSILLO_EMAIL_VERIFICATION === '1')
+              ? {
+                  secret: email.secret || process.env.MIBOLSILLO_EMAIL_CODE_SECRET,
+                  send: email.send || createEmailDelivery(),
+                  ...(email.now ? { now: email.now } : {}),
+                }
+              : null,
         })
       : null;
   } catch (error) {
@@ -167,14 +181,17 @@ function createServer({
         const address = server.address();
         const { url: requested, client } = requestIdentity(req, address, allowedHosts, policy);
         if (policy.production) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+        const resource = requested.pathname;
+        const androidRequest = allowAndroidRequest(req, res, resource, policy);
+        if (androidRequest && req.method === 'OPTIONS') return;
         if (
-          (req.headers.origin && req.headers.origin !== requested.origin) ||
-          (req.headers['sec-fetch-site'] &&
-            !['same-origin', 'none'].includes(req.headers['sec-fetch-site']))
+          !androidRequest &&
+          ((req.headers.origin && req.headers.origin !== requested.origin) ||
+            (req.headers['sec-fetch-site'] &&
+              !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])))
         ) {
           return send(res, 403, { error: 'Origen no autorizado' });
         }
-        const resource = requested.pathname;
         if (resource.startsWith('/api/')) limiter.publicApi(client);
         auditRoute =
           resource.startsWith('/api/auth/login') || resource.startsWith('/api/auth/register')
@@ -195,6 +212,30 @@ function createServer({
           });
         }
         const session = accounts?.session(req);
+        if (resource === '/api/auth/options' && req.method === 'GET') {
+          return send(res, 200, { emailVerification: Boolean(accounts?.emailVerification) });
+        }
+        if (['/api/auth/email-code', '/api/auth/reset-password'].includes(resource)) {
+          if (!accounts) {
+            return send(res, 503, { error: 'El acceso por códigos no está disponible.' });
+          }
+          if (req.method !== 'POST') return send(res, 405, { error: 'Método no permitido.' });
+          if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
+            return send(res, 415, { error: 'Use application/json' });
+          }
+          const body = await readJSON(req, AUTH_BODY_MAX_BYTES);
+          allowedFields(
+            body,
+            resource.endsWith('/email-code')
+              ? ['email', 'purpose']
+              : ['email', 'code', 'newPassword'],
+          );
+          limiter.authentication(client, body.email);
+          const result = resource.endsWith('/email-code')
+            ? await accounts.requestEmailCode(body.email, body.purpose)
+            : await accounts.resetPassword(body);
+          return send(res, 200, result);
+        }
         if (resource === '/api/auth/session' && req.method === 'GET') {
           if (!requireAuth) return send(res, 200, { legacyMode: true, user: null });
           return session
@@ -218,7 +259,7 @@ function createServer({
           allowedFields(
             body,
             resource.endsWith('/register')
-              ? ['nombre', 'email', 'password']
+              ? ['nombre', 'email', 'password', 'code']
               : ['email', 'password'],
           );
           limiter.authentication(client, body.email);
@@ -406,9 +447,12 @@ if (require.main === module) {
   try {
     const host = process.env.MIBOLSILLO_HOST || '127.0.0.1';
     const port = Number(process.env.PORT || 5500);
+    const dbPath =
+      process.env.MIBOLSILLO_DB_PATH || path.join(ROOT, 'database', 'mibolsillo.sqlite');
     const server = createServer({
       host,
-      ...(process.env.MIBOLSILLO_DB_PATH ? { dbPath: process.env.MIBOLSILLO_DB_PATH } : {}),
+      dbPath,
+      email: loadLocalEmail({ dbPath, host }),
     });
     server.listen(port, host, () => {
       const origin =

@@ -36,3 +36,7 @@ Los dominios no conocen SQLite. Repositorios/adaptadores privados encapsulan SQL
 | Migraciones y recuperación | Versiones inmutables, ensayo, copia verificada/restaurable, comparación de registros y aprobación antes de producción. |
 
 Referencias: [Node 24, SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html), [claves foráneas](https://www.sqlite.org/foreignkeys.html), [WAL](https://www.sqlite.org/wal.html) y [PRAGMA](https://www.sqlite.org/pragma.html). Los resultados concretos del proyecto están en la [auditoría de fase 6](AUDITORIA_FASE_6.md).
+
+## Códigos de correo optativos
+
+La migración explícita `007-001-email-codes` añade `auth_email_codes` (HMAC, propósito, caducidad, intentos, disponibilidad y vínculo a credencial) y `auth_email_schema` (versión/checksum). No almacena códigos ni contraseñas pendientes en claro. Las tablas son privadas, independientes del JSON financiero; el consumo confirma junto con crear cuenta o cambiar contraseña y revocar sesiones. Se aplicó a la instalación local habitual el 5 de diciembre de 2026 con autorización, respaldo y recuperación verificados; se confirmó la conservación exacta de los datos preexistentes antes y después del reinicio. Ver `VERIFICACION_CORREO.md`.

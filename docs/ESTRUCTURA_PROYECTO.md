@@ -4,6 +4,12 @@ Mapa canónico actualizado en fase 4 (27 de noviembre de 2026). La [arquitectura
 
 La organización separa la aplicación web activa, sus pruebas y documentación de las implementaciones anteriores. Los archivos históricos se trasladaron completos para poder consultarlos y recuperarlos; archivar un módulo no elimina las acciones de la aplicación actual.
 
+## Entrega del servidor
+
+`scripts/release/build.cjs` recorre las dependencias activas y genera una carpeta de entrega sin datos privados ni historial. `manifest.cjs` verifica archivos y huellas; `config.cjs`, `check.cjs` y `start.cjs` coordinan la comprobación en lectura y el arranque de producción. `init.cjs` crea exclusivamente bases nuevas y `snapshot.cjs` prepara, verifica y recupera copias a destinos nuevos. Son herramientas privadas; nunca se cargan desde las entradas públicas.
+
+`deploy/` contiene plantillas Linux de entorno, Nginx y systemd; [Despliegue de producción](DESPLIEGUE_PRODUCCION.md) explica configuración, persistencia, copias y límites. `.github/workflows/verify.yml` automatiza verificaciones sin publicar. `tests/release-package.test.cjs` usa paquetes y bases ficticias para comprobar entrega, guardas, integridad y recuperación. Node y pnpm se fijan en `.node-version` y `packageManager`.
+
 ## Aplicación web activa
 
 `desktop.html` y `mobile.html` declaran mediante etiquetas `script` los archivos que usa cada interfaz y su orden de carga. Son scripts clásicos del navegador. Los estilos se cargan directamente desde `styles/`. Pueden servirse estáticamente o con el servidor local SQLite de `scripts/serve-sqlite.cjs`; el empaquetado Android usa `scripts/build-android-web.cjs`.
@@ -130,3 +136,38 @@ Los documentos actuales son [la auditoría de Mi Negocio](MI_NEGOCIO_AUDITORIA.m
 ## Papelera de Mi Negocio
 
 El menú final se declara en `desktop.html`; móvil añade el panel en `mobile.html` y el acceso final en `src/utils/mobile.js`. `businessWorkspace.js` coordina los formularios y `businessWorkspaceScreens.js` muestra la búsqueda, filtro por tipo y acciones. Las reglas se comparten en `businessCommands.js`, con referencias históricas y confirmación del repositorio. Pruebas específicas: `tests/business-trash.test.cjs` y `tests/business-trash.browser.cjs` (`npm run test:trash:browser`).
+
+
+## Plan personal y filtros de consulta
+
+- `src/domains/personal/planningDomain.js`: configuración mensual, copias de planes y rangos de fechas/semana ISO.
+- `src/ui/shared/personalPlanner.js`, `styles/personalPlanner.css`: editor y consultas comunes a ambas interfaces, coordinados por la fachada y los controladores activos.
+- `tests/personal-planning.test.cjs`, `tests/personal-planning.browser.cjs`: recurrencia e historial, guardado fallido/reintento, formulario principal y consultas con SQLite temporal.
+
+## Experiencia y accesibilidad de formularios
+
+- `src/ui/shared/accessibleDialogs.js`: apertura y cierre de diálogos personales, foco, Escape, recorrido con Tab y fondo inactivo. Se carga antes de ambos controladores.
+- El mismo módulo coordina el cierre exterior de diálogos nativos y paneles móviles, reutilizando su cancelación y las protecciones de operación pendiente.
+- `src/ui/shared/loadingFeedback.js`, `styles/loadingFeedback.css`: espera animada compartida por las tres entradas. Observa el contador neutro de solicitudes de `MiBolsilloApi`, los eventos de persistencia y el estado ocupado de formularios; no observa datos ni reintenta operaciones.
+- `src/ui/shared/formOperations.js`: conserva la identidad del intento, evita doble envío y muestra errores vinculados al campo y estado ocupado. El cierre voluntario no descarta una operación pendiente o incierta.
+- `src/ui/shared/personalExperience.js`: guía inicial opcional de Finanzas Personales, sin persistir preferencias ni crear operaciones al abrir formularios.
+- `src/ui/shared/persistenceStatus.js`: indicadores y recuperación suscritos al almacenamiento compartido; «Datos guardados» depende de su confirmación.
+- `tests/usability.browser.cjs`: acciones rápidas, foco y teclado, validación, guardado ocupado y persistencia tras recarga con SQLite temporal en PC, vista compacta y móvil. Se ejecuta con `node tests/usability.browser.cjs`, usando las mismas variables de Playwright de las otras suites.
+- `tests/cross-tab-personal.test.cjs`, `tests/sqlite-async.test.cjs`: precondiciones del editor y mes bajo bloqueo, lecturas HTTP fuera de orden y protección del resultado de PATCH.
+- `tests/cross-tab-persistence.browser.cjs`: dos pestañas PC/móvil sobre SQLite ficticio, conflictos de edición y presupuesto, respuestas atrasadas, reintento incierto con la misma clave, recarga y cierre de sesión. `npm run test:cross-tab:browser` lo ejecuta de forma independiente; también forma parte de `test:personal:browser`.
+
+## Escritura de importes
+
+- `src/ui/shared/moneyInputs.js`: edición numérica compartida con miles por puntos y coma decimal, sin añadir decimales cero. Se carga después de `businessNumbers.js`, antes de sus consumidores, en PC y móvil.
+- Los importes personales declaran `data-money-scale="2"`; negocio utiliza `data-bm-number="money"` o `data-money-scale="4"`. Cantidades y porcentajes utilizan `data-number-scale`, `data-bm-number="quantity"` o `data-prod-number`, con lectura localizada explícita en la presentación. El lector canónico histórico de cantidades sigue independiente para no reinterpretar modelos persistidos.
+- Los controladores personales convierten con `FinanzasMoneyInputs.number`; negocio conserva sus lectores decimales. El formato visible no se guarda como un segundo dato financiero.
+
+## Preparación Android conectada
+
+`src/utils/apiEnvironment.js` y `apiClient.js` configuran y resuelven el transporte compartido. `scripts/backend/android-origin.cjs` aplica CORS específico de Capacitor sin sustituir autorización. `tests/android-api.test.cjs` y `android-api.browser.cjs` verifican guardas y el cliente con un backend sintético; no acreditan un teléfono conectado a Internet.
+
+## Verificación de correo
+
+`scripts/email-delivery.cjs` adapta SMTP privado, `email-code-store.cjs` gestiona códigos/límites persistentes. Esquema explícito: `scripts/persistence/email-code-schema.cjs`. La vista compartida `accountAccess.js` integra registro y recuperación. Ver `VERIFICACION_CORREO.md`.
+
+`scripts/local-email-config.cjs` y `read-local-email-secret.ps1` conectan el arranque CLI/Qt con la activación privada y las claves DPAPI, sin migrar ni enviar correo al iniciar. `scripts/activate-email-schema.cjs` es la intervención administrativa explícita con respaldo, ensayo, recuperación y comparación de datos; no se importa desde el runtime ni sustituye la restricción de fase 6. `tests/email-activation.test.cjs` usa únicamente bases y claves ficticias.

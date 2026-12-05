@@ -63,3 +63,10 @@ Las recetas con `productionCostVersion: 1` añaden referencia/categoría/unidad/
 Las obligaciones son `gastosNegocio` con `esCostoProduccion: true`, `produccionId` y trabajador/empleado opcional; cada costo no nulo referencia su obligación y usa `pagosGasto` para abonos. Se capitalizan en inventario y no se duplican en gasto operativo ni en `pagosEmpleado`. El producto conserva `historialPrecios` de las modificaciones confirmadas.
 
 Las validaciones preservan el mismo negocio, concilian cantidades/costos y obligaciones y mantienen inmutables las copias históricas de lotes nuevos. El archivo anterior conserva ahora las referencias de órdenes y mano de obra. Consulte [el informe técnico](AMPLIACION_RECETA.md).
+
+
+## Plan personal opcional por mes
+
+`planesCategorias` es un diccionario por AAAA-MM con categorías (ID estable, nombre, límite COP), categorías retiradas para conservar sus nombres históricos y opción de sumar límites al presupuesto. `presupuestosPorPeriodo[mes].planCategorias` conserva la copia aplicable de ese mes, junto a los límites y presupuesto existentes. Se crea solo por configuración del usuario o al entrar/registrar en un mes nuevo que tenga plantilla aplicable; no requiere tablas SQL ni modifica movimientos históricos.
+
+El retiro/renombrado de categorías conserva los IDs de gastos anteriores. La validación cliente/servidor comprueba período, tamaño, IDs y nombres, importes finitos y precisión de dos decimales. Los filtros temporales no se almacenan en el documento financiero.

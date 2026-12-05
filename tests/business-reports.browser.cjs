@@ -200,24 +200,24 @@ const server = http.createServer((req, res) => {
           report.locator(`[data-report-value="${field}"]`).innerText(),
         ),
       );
-      assert.deepEqual(values, ['+2.000.000.00 COP', '7.000.000.00 COP', '5.000.000.00 COP', '2']);
+      assert.deepEqual(values, ['+2.000.000 COP', '7.000.000 COP', '5.000.000 COP', '2']);
       results.push(values);
       assert.equal(await report.locator('svg.br-bars').count(), 1);
       assert.equal(
         await report.locator('[data-report-value="sales"]').innerText(),
-        '6.800.000.00 COP',
+        '6.800.000 COP',
       );
       assert.equal(
         await report.locator('[data-report-value="grossProfit"]').innerText(),
-        '4.200.000.00 COP',
+        '4.200.000 COP',
       );
       assert.equal(
         await report.locator('[data-report-value="businessExpenses"]').innerText(),
-        '1.400.000.00 COP',
+        '1.400.000 COP',
       );
       assert.equal(
         await report.locator('[data-report-value="employeePayments"]').innerText(),
-        '1.000.000.00 COP',
+        '1.000.000 COP',
       );
       assert.equal(await report.locator('[data-report-detail="sales"] tbody tr').count(), 2);
       assert.equal(await report.locator('[data-report-detail="expenses"] tbody tr').count(), 5);
@@ -227,7 +227,7 @@ const server = http.createServer((req, res) => {
       await report.locator('[data-report-action="range"]').click();
       assert.equal(
         await report.locator('[data-report-value="netProfit"]').innerText(),
-        '-1.350.000.00 COP',
+        '-1.350.000 COP',
       );
       assert.equal(await report.locator('[data-report-detail="expenses"] tbody tr').count(), 4);
       assert.equal(
@@ -242,7 +242,7 @@ const server = http.createServer((req, res) => {
       assert.match(await report.locator('.br-feedback').innerText(), /Desde/);
       assert.equal(
         await report.locator('[data-report-value="netProfit"]').innerText(),
-        '-1.350.000.00 COP',
+        '-1.350.000 COP',
       );
       const customCSV = await report.evaluate((root) =>
         BusinessReportsView.csv(
@@ -271,7 +271,7 @@ const server = http.createServer((req, res) => {
       assert.equal(await report.locator('[data-report-detail="purchases"] tbody tr').count(), 2);
       assert.match(
         await report.locator('[data-report-panel="purchases"]').innerText(),
-        /2\.223\.520\.00 COP/,
+        /2\.223\.520 COP/,
       );
       assert.match(
         await report.locator('[data-report-panel="purchases"]').innerText(),
@@ -366,7 +366,7 @@ const server = http.createServer((req, res) => {
       await report.locator('[data-report-period]').selectOption('MES_ANTERIOR');
       assert.equal(
         await report.locator('[data-report-value="income"]').innerText(),
-        '5.200.000.00 COP',
+        '5.200.000 COP',
       );
       const csv = await page.evaluate(() =>
         BusinessReportsView.csv(

@@ -28,16 +28,31 @@
       // Compatibility for old static development fixtures. The SQLite-backed
       // application receives its verified session and cache in the HTML.
       const request = new window.XMLHttpRequest();
-      request.open('GET', '/api/auth/session', false);
+      const remote = window.MiBolsilloApi?.remote;
+      const endpoint = remote ? '/api/config' : '/api/auth/session';
+      request.open('GET', window.MiBolsilloApi?.url(endpoint) || endpoint, false);
+      request.withCredentials = true;
       request.send();
       if (request.status === 401) return stop('Inicia sesión para continuar.', true);
       if (request.status !== 200) {
         return stop(
-          'Inicia MiBolsillo desde Qt o con npm start para utilizar el acceso y la base de datos.',
+          'No se pudo leer la cuenta. Comprueba la conexión con el servidor y vuelve al acceso.',
           false,
         );
       }
-      session = JSON.parse(request.responseText);
+      const response = JSON.parse(request.responseText);
+      if (remote) {
+        // La lectura confirmada precede a los consumidores síncronos del estado.
+        // No se habilita otra fuente de datos si falla esta lectura autenticada.
+        if (
+          !response.authenticated ||
+          !Object.prototype.hasOwnProperty.call(response, 'initialRaw')
+        ) {
+          return stop('No se pudo leer la cuenta remota.', false);
+        }
+        window.MiBolsilloSQLiteConfig = response;
+        session = { user: response.user, csrfToken: response.token };
+      } else session = response;
     }
     if (session.legacyMode === true) return;
     if (!session.user?.id || !session.csrfToken) return stop('No se pudo validar la sesión.', true);
@@ -97,7 +112,7 @@
     window.INITIAL_STATE = empty;
   } catch {
     stop(
-      'No se pudo conectar con el acceso seguro. Conserva tus datos e inicia el servidor local.',
+      'No se pudo conectar con el acceso seguro. Comprueba la conexión y vuelve al acceso.',
       false,
     );
   }

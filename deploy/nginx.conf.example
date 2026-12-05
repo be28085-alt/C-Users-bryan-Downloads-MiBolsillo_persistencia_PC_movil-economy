@@ -1,0 +1,30 @@
+# Sustituir el dominio y disponer de certificado antes de nginx -t.
+server {
+    listen 80;
+    server_name REEMPLAZAR.invalid;
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name REEMPLAZAR.invalid;
+    ssl_certificate /etc/letsencrypt/live/REEMPLAZAR.invalid/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/REEMPLAZAR.invalid/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 20m;
+    # Mantener todo el acceso bajo las guardas y la lista pública del backend.
+    location / {
+        proxy_pass http://127.0.0.1:5500;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        # Una sola IP validada: no aceptar ni concatenar cabeceras aportadas por el cliente.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 65s;
+        proxy_send_timeout 65s;
+        proxy_cache off;
+        proxy_no_cache 1;
+        gzip off;
+    }
+}

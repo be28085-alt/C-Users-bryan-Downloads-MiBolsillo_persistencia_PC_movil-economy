@@ -76,6 +76,12 @@ async function flow(page, mobile, label) {
 
   let view = await inventory(page, mobile);
   await view.getByRole('button', { name: '+ Producto', exact: true }).click();
+  await dialog(page).locator('[name="observaciones"]').click();
+  assert.equal(await dialog(page).count(), 1, 'un clic en el contenido no cierra la ventana');
+  if (mobile) await page.touchscreen.tap(2, 2);
+  else await page.mouse.click(2, 2);
+  await page.locator('.bm-dialog[open]').waitFor({ state: 'hidden' });
+  await view.getByRole('button', { name: '+ Producto', exact: true }).click();
   await dialog(page).locator('[name="proveedorId"]').waitFor();
   await fill(page, {
     fecha: '2026-11-25',
@@ -105,7 +111,8 @@ async function flow(page, mobile, label) {
   // Cancelling the nested catalog editor returns without discarding registration.
   await dialog(page).getByRole('button', { name: '+ Registrar producto', exact: true }).click();
   await fill(page, { nombre: 'Catálogo cancelado' });
-  await dialog(page).getByRole('button', { name: 'Cancelar', exact: true }).click();
+  if (mobile) await page.touchscreen.tap(2, 2);
+  else await page.mouse.click(2, 2);
   await dialog(page).locator('[name="observaciones"]').waitFor();
   assert.equal(
     await dialog(page).locator('[name="observaciones"]').inputValue(),
@@ -153,7 +160,7 @@ async function flow(page, mobile, label) {
   );
   assert.equal(
     await dialog(page).locator('.bm-line').first().locator('[name="precioUnitario"]').inputValue(),
-    '1.250.00',
+    '1.250',
   );
   assert.equal(
     await dialog(page).locator('.bm-line').last().locator('[name="productoId"]').inputValue(),
@@ -162,7 +169,7 @@ async function flow(page, mobile, label) {
   await dialog(page).locator('.bm-line').last().locator('[name="cantidad"]').fill('2');
   assert.equal(
     await dialog(page).locator('.bm-line').last().locator('[name="precioUnitario"]').inputValue(),
-    '500.00',
+    '500',
   );
   await page.screenshot({
     path: path.join(output, `${label.toLowerCase()}-registration.png`),
@@ -173,16 +180,28 @@ async function flow(page, mobile, label) {
   // A rejected SQLite write keeps the registration available for an exact retry.
   const before = diskState();
   let fail = true;
-  await page.route('**/api/storage', (route) =>
-    fail && ['PATCH', 'POST'].includes(route.request().method())
-      ? route.fulfill({
-          status: 503,
-          contentType: 'application/json',
-          body: '{"error":"No se pudo guardar en SQLite (prueba)."}',
-        })
-      : route.continue(),
-  );
+  let releaseFailure;
+  const delayedFailure = new Promise((resolve) => {
+    releaseFailure = resolve;
+  });
+  await page.route('**/api/storage', async (route) => {
+    if (fail && ['PATCH', 'POST'].includes(route.request().method())) {
+      await delayedFailure;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: '{"error":"No se pudo guardar en SQLite (prueba)."}',
+      });
+    }
+    return route.continue();
+  });
   await submit(page);
+  await dialog(page).locator('.app-loading-feedback:not([hidden])').waitFor();
+  await page.screenshot({ path: path.join(output, `${label.toLowerCase()}-cargando.png`) });
+  if (mobile) await page.touchscreen.tap(2, 2);
+  else await page.mouse.click(2, 2);
+  assert.equal(await dialog(page).getAttribute('aria-busy'), 'true');
+  releaseFailure();
   await dialog(page)
     .locator('.bm-form-feedback')
     .filter({ hasText: /No se pudo guardar/ })
@@ -382,7 +401,10 @@ async function flow(page, mobile, label) {
     ['desktop.html', false, 1516, 'PC'],
     ['mobile.html', true, 390, 'MOVIL'],
   ]) {
-    const context = await browser.newContext({ viewport: { width, height: 1000 } });
+    const context = await browser.newContext({
+      viewport: { width, height: 1000 },
+      hasTouch: mobile,
+    });
     context.setDefaultTimeout(12000);
     await context.route('https://**/*', (route) => route.abort());
     const page = await context.newPage();

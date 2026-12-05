@@ -33,3 +33,12 @@ Cierre normalmente la ventana del servicio anterior antes de ejecutar la versió
 El proyecto de la aplicación HTML es `android/` (Capacitor). Su distribución móvil se ha verificado en navegador, pero el APK independiente aún necesita integrar acceso/SQLite nativo o una API segura, además de disponer de SDK/JDK. El entorno actual no permite generar ni instalar el APK. Las pruebas en ventanas estrechas de Windows no se presentan como pruebas en Android.
 
 Las instrucciones y resultados de las cuentas, la persistencia, el aislamiento y los límites están en [Cuentas y migración](../docs/CUENTAS_Y_MIGRACION.md).
+
+
+## Puerto ocupado al iniciar
+
+El lanzador intenta reutilizar el puerto 5500 solo si `/api/app-info` identifica esta instalación, la misma base y autenticación habilitada. Si el puerto predeterminado pertenece a otro servicio/base, el inicio automático usa un puerto libre asignado por el sistema, conservando exactamente la ruta SQLite y las cuentas. No termina el otro servicio ni cambia a almacenamiento de navegador. La ventana recibe y abre la dirección efectiva.
+
+Un `MIBOLSILLO_PORT` configurado explícitamente mantiene su carácter de puerto fijo; si está ocupado por un servicio ajeno se informa el conflicto. Las llamadas programáticas a `startDesktop` también conservan ese comportamiento salvo que habiliten `allowPortFallback`.
+
+Tras actualizar el código pulsa **Reintentar inicio** o cierra y vuelve a abrir el lanzador. Este ajuste está en el auxiliar JavaScript cargado al iniciar; no requiere recompilar Qt. Las pruebas de runtime utilizan SQLite temporal y verifican que la cuenta y su estado son los mismos al cambiar solo el puerto.

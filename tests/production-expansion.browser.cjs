@@ -114,6 +114,95 @@ async function flow(page, context, origin, mobile) {
   assert.equal(recipe.ultimoCostoEstimado, 30);
   assert.equal(disk.productos.find((p) => p.id === raw.id).stock, 100);
   root = await recipeSection(page, 'recipes');
+  assert.equal(await root.getByRole('heading', { name: 'Receta', exact: true }).count(), 1);
+  assert.equal(
+    await root.getByRole('button', { name: 'Aplicar precio sugerido', exact: true }).count(),
+    0,
+  );
+  await root.getByText('Ver composición', { exact: true }).click();
+  await page.screenshot({
+    path: path.join(output, `${entry}-recipes-separated.png`),
+    fullPage: true,
+  });
+  root = await recipeSection(page, 'costs');
+  assert.equal(
+    await root.getByRole('heading', { name: 'Costos y precios', exact: true }).count(),
+    1,
+  );
+  assert.equal(await root.getByRole('button', { name: '+ Receta', exact: true }).count(), 0);
+  assert.equal(await root.getByRole('button', { name: 'Producir', exact: true }).count(), 0);
+  await root.getByRole('button', { name: 'Configurar precio', exact: true }).click();
+  await fill(page, { porcentajeGanancia: 0 });
+  await dialog(page)
+    .getByText(/El porcentaje es 0 %/)
+    .waitFor();
+  await dialog(page).locator('[name="modalidadPrecio"]').selectOption('MANUAL');
+  await fill(page, { precioManual: 1 });
+  await dialog(page)
+    .getByRole('alert')
+    .filter({ hasText: /por debajo del costo/ })
+    .waitFor();
+  await dialog(page).locator('[name="modalidadPrecio"]').selectOption('MARGEN');
+  await fill(page, { porcentajeGanancia: 25 });
+  await submit(page);
+  disk = await read(context, origin);
+  assert.equal(disk.productos.find((p) => p.id === finished.id).precioVenta, 1);
+  assert.equal(disk.formulas[0].ultimoCostoEstimado, 30);
+  await page.reload();
+  await page.waitForFunction(() => window.Finanzas?.state && window.BusinessUI);
+  assert.equal(await page.evaluate(() => Finanzas.state.formulas[0].precio.modalidad), 'MARGEN');
+  await page.evaluate(
+    (m) =>
+      m
+        ? mobileApp.setModulo('EMPRESARIAL', 'gestion')
+        : pcApp.setModulo('EMPRESARIAL', 'negocio-gestion'),
+    mobile,
+  );
+
+  root = await recipeSection(page, 'costs');
+  const row = root.locator(`[data-record-id="${recipe.id}"]`);
+  assert.match(await row.locator('[data-label="Precio sugerido"]').innerText(), /40/);
+  await root.getByText('Ver costos y comparación', { exact: true }).click();
+  if (mobile) {
+    assert.ok(
+      await root
+        .locator('[data-label="Desglose y variación"] details')
+        .evaluate(
+          (details) =>
+            details.getBoundingClientRect().width >=
+            details.parentElement.getBoundingClientRect().width - 2,
+        ),
+    );
+  }
+
+  await page.screenshot({
+    path: path.join(output, `${entry}-costs-separated.png`),
+    fullPage: true,
+  });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await root.getByRole('button', { name: 'Configurar precio', exact: true }).click();
+  await dialog(page).locator('[name="modalidadPrecio"]').selectOption('COSTO');
+  await fill(page, { porcentajeGanancia: 40 });
+  const beforePricing = await read(context, origin);
+  await page.route('**/api/storage', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: '{"error":"Fallo SQLite ficticio"}',
+        })
+      : route.continue(),
+  );
+  await submit(page, false);
+  await dialog(page)
+    .locator('.bm-form-feedback')
+    .filter({ hasText: /No se pudo guardar/ })
+    .waitFor();
+  assert.deepEqual(await read(context, origin), beforePricing);
+  assert.equal(await dialog(page).locator('[name="porcentajeGanancia"]').inputValue(), '40');
+  await page.unroute('**/api/storage');
+  await submit(page);
+  root = await recipeSection(page, 'recipes');
   await root.getByRole('button', { name: 'Crear orden', exact: true }).click();
   await fill(page, { cantidad: 2 });
   await submit(page);
@@ -188,6 +277,8 @@ async function flow(page, context, origin, mobile) {
   await page.reload();
   await page.waitForFunction(() => window.Finanzas?.state);
   assert.deepEqual(await page.evaluate(() => Finanzas.state.producciones), final.producciones);
+  assert.deepEqual(await page.evaluate(() => Finanzas.state.formulas), final.formulas);
+  assert.deepEqual(await page.evaluate(() => Finanzas.state.productos), final.productos);
   // Cerrar la sesión invalida el acceso; otra cuenta comienza sin recetas ni productos.
   await page.evaluate(
     (m) => (m ? mobileApp.switchTab('perfil') : pcApp.switchView('perfil')),

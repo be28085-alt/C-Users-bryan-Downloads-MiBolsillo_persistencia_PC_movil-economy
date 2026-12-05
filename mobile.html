@@ -1,10 +1,14 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <script src="src/utils/apiEnvironment.js"></script>
+  <script src="src/utils/apiClient.js"></script>
   <script src="src/ui/shared/authGuard.js?v=20261123-5"></script>
+  <script src="src/ui/shared/loadingFeedback.js" defer></script>
+  <link rel="stylesheet" href="styles/loadingFeedback.css">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>   Control de Financiera personal y mini empresarial</title>
+  <title>   MiBolsillo · Finanzas personales y Mi Negocio</title>
 
   <!-- Google Fonts: Plus Jakarta Sans & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,6 +29,7 @@
   <link rel="stylesheet" href="styles/reference-mobile.css?v=20261123-1">
   <link rel="stylesheet" href="styles/backup-controls.css?v=20261123-5">
 <link rel="stylesheet" href="styles/formGuidance.css?v=20261125-5">
+  <link rel="stylesheet" href="styles/personalPlanner.css">
 </head>
 <body>
 
@@ -76,21 +81,22 @@
 
           <!-- Selector de Mes -->
           <div class="month-selector-bar">
-            <button class="btn-arrow" onclick="mobileApp.cambiarMes(-1)">‹</button>
+            <button class="btn-arrow" onclick="mobileApp.cambiarMes(-1)" aria-label="Mes anterior">‹</button>
             <span class="month-label" id="lblMobileCurrentMonth">Octubre de 2026</span>
-            <button class="btn-arrow" onclick="mobileApp.cambiarMes(1)">›</button>
+            <button class="btn-arrow" onclick="mobileApp.cambiarMes(1)" aria-label="Mes siguiente">›</button>
           </div>
 
           <!-- Hero Card: Saldo Total -->
           <div class="hero-balance-card">
             <div class="hero-header">
-              <span class="hero-label">Saldo total</span>
+              <span class="hero-label">Saldo acumulado</span>
               <button class="btn-eye-toggle" onclick="mobileApp.toggleOcultarSaldo()" title="Ocultar/Mostrar saldo">
                 👁️
               </button>
             </div>
             <div class="hero-amount" id="lblMobileHeroBalance">3.859.500 COP</div>
 
+            <p class="app-balance-explanation">Saldo acumulado de todos los períodos. Ingresos y gastos del mes seleccionado:</p>
             <div class="hero-breakdown-row">
               <div class="breakdown-item breakdown-income">
                 <span>↗</span>
@@ -112,7 +118,7 @@
           <div id="mobileDashboardAlerts"></div>
 
           <!-- Card de Resumen de Presupuesto -->
-          <div class="section-card" onclick="mobileApp.switchTab('plan', 'presupuestos')" style="cursor: pointer;">
+          <button type="button" class="section-card app-card-link" onclick="mobileApp.switchTab('plan', 'presupuestos')">
             <div class="section-card-header">
               <h3>Tu presupuesto, en orden</h3>
               <strong style="color: var(--color-primary);" id="lblMobileBudgetPercent">80 %</strong>
@@ -123,7 +129,7 @@
             <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.4rem;" id="lblMobileBudgetAvailable">
               Te quedan 459.500 COP para este mes...
             </p>
-          </div>
+          </button>
 
           <!-- Últimos Movimientos -->
           <div class="section-card">
@@ -146,10 +152,10 @@
           </div>
 
           <!-- Banner Motivacional -->
-          <div class="section-card" style="background: var(--color-primary-soft); display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="mobileApp.switchTab('plan', 'metas')">
+          <button type="button" class="section-card app-card-link" style="background: var(--color-primary-soft); display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="mobileApp.switchTab('plan', 'metas')">
             <span style="font-size: 0.86rem; font-weight: 700; color: var(--color-primary);">Cada pequeño paso cuenta.</span>
             <span style="font-size: 1.1rem; color: var(--color-primary);">→</span>
-          </div>
+          </button>
         </section>
 
         <!-- ============================================================
@@ -165,9 +171,9 @@
           </div>
 
           <div class="month-selector-bar">
-            <button class="btn-arrow" onclick="mobileApp.cambiarMes(-1)">‹</button>
+            <button class="btn-arrow" onclick="mobileApp.cambiarMes(-1)" aria-label="Mes anterior">‹</button>
             <span class="month-label" id="lblMobileMovCurrentMonth">Octubre de 2026</span>
-            <button class="btn-arrow" onclick="mobileApp.cambiarMes(1)">›</button>
+            <button class="btn-arrow" onclick="mobileApp.cambiarMes(1)" aria-label="Mes siguiente">›</button>
           </div>
 
           <!-- Buscador y Filtros -->
@@ -561,7 +567,7 @@
         <div class="form-inputs-group">
           <div class="form-row-custom">
             <label for="mobInputMonto">Valor en Pesos Colombianos (COP)</label>
-            <input type="number" id="mobInputMonto" placeholder="Ej. 42800.00" min="0.01" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobInputMonto" placeholder="0" min="0.01" step="0.01" required>
           </div>
           <div class="form-row-custom">
             <label for="mobInputConcepto">Concepto</label>
@@ -623,11 +629,11 @@
           </div>
           <div class="form-row-custom">
             <label for="mobMetaObjetivo">Monto objetivo (COP)</label>
-            <input type="number" id="mobMetaObjetivo" placeholder="Ej. 2500000.00" min="0.01" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobMetaObjetivo" placeholder="0" min="0.01" step="0.01" required>
           </div>
           <div class="form-row-custom">
             <label for="mobMetaAhorrado">Ahorro inicial (COP)</label>
-            <input type="number" id="mobMetaAhorrado" placeholder="0.00" min="0" step="0.01" value="">
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobMetaAhorrado" placeholder="0" min="0" step="0.01" value="">
           </div>
           <div class="form-row-custom">
             <label for="mobMetaPlazo">Plazo estimado</label>
@@ -652,7 +658,7 @@
         <div class="form-inputs-group">
           <div class="form-row-custom">
             <label for="mobAporteMetaValor">Valor del aporte (COP)</label>
-            <input type="number" id="mobAporteMetaValor" placeholder="Ej. 50000.00" min="0.01" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobAporteMetaValor" placeholder="0" min="0.01" step="0.01" required>
           </div>
         </div>
         <button type="submit" class="btn-action-primary">✔ Confirmar aporte</button>
@@ -676,15 +682,15 @@
           </div>
           <div class="form-row-custom">
             <label for="mobDeudaValorInicial">Monto total inicial (COP)</label>
-            <input type="number" id="mobDeudaValorInicial" placeholder="Ej. 1440000.00" min="0.01" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobDeudaValorInicial" placeholder="0" min="0.01" step="0.01" required>
           </div>
           <div class="form-row-custom">
             <label for="mobDeudaSaldoPendiente">Saldo pendiente (COP)</label>
-            <input type="number" id="mobDeudaSaldoPendiente" placeholder="Ej. 960000.00" min="0" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobDeudaSaldoPendiente" placeholder="0" min="0" step="0.01" required>
           </div>
           <div class="form-row-custom">
             <label for="mobDeudaCuota">Cuota mensual (COP)</label>
-            <input type="number" id="mobDeudaCuota" placeholder="Ej. 80000.00" min="0.01" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobDeudaCuota" placeholder="0" min="0.01" step="0.01" required>
           </div>
           <div class="form-row-custom">
             <label for="mobDeudaCondiciones">Condiciones / tasa</label>
@@ -710,7 +716,7 @@
         <div class="form-inputs-group">
           <div class="form-row-custom">
             <label for="mobAbonoDeudaValor">Valor del abono (COP)</label>
-            <input type="number" id="mobAbonoDeudaValor" placeholder="Ej. 80000.00" min="0.01" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobAbonoDeudaValor" placeholder="0" min="0.01" step="0.01" required>
           </div>
           <div class="form-row-custom"><label for="mobAbonoDeudaCuenta">Cuenta de salida</label><select id="mobAbonoDeudaCuenta" required></select></div>
           <div class="form-row-custom"><label for="mobAbonoDeudaFecha">Fecha del pago</label><input type="date" id="mobAbonoDeudaFecha" required></div>
@@ -733,7 +739,7 @@
         <div class="form-inputs-group">
           <div class="form-row-custom">
             <label for="mobInputPresupuestoMonto">Límite mensual (COP)</label>
-            <input type="number" id="mobInputPresupuestoMonto" min="0" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobInputPresupuestoMonto" min="0" step="0.01" required>
           </div>
         </div>
         <button type="submit" class="btn-action-primary">✔ Guardar límite</button>
@@ -761,7 +767,7 @@
           </div>
           <div class="form-row-custom">
             <label for="mobInputPerfilSaldoInicial">Saldo inicial (COP)</label>
-            <input type="number" id="mobInputPerfilSaldoInicial" step="0.01" required>
+            <input type="text" inputmode="decimal" data-money-scale="2" id="mobInputPerfilSaldoInicial" step="0.01" required>
           </div>
         </div>
         <button type="submit" class="btn-action-primary">✔ Guardar cambios</button>
@@ -802,16 +808,21 @@
   <script src="src/domains/user/userService.js?v=20261103-6"></script>
   <script src="src/domains/personal/personalCommands.js"></script>
   <script src="src/storage/personalRepository.js"></script>
+  <script src="src/domains/personal/planningDomain.js"></script>
   <script src="src/services/stateNormalizer.js"></script>
   <script src="src/services/finanzasCore.js?v=20261123-5"></script>
   <script src="src/utils/shared.js?v=20261103-6"></script>
+  <script src="src/ui/shared/personalExperience.js"></script>
+  <script src="src/ui/shared/accessibleDialogs.js"></script>
   <script src="src/ui/shared/formOperations.js"></script>
   <script src="src/ui/shared/visualPalette.js"></script>
+  <script src="src/utils/businessNumbers.js?v=20261125-2"></script>
+  <script src="src/ui/shared/moneyInputs.js"></script>
+  <script src="src/ui/shared/personalPlanner.js"></script>
   <script src="src/utils/mobile.js?v=20261125-8"></script>
   <script src="src/services/exportService.js?v=20261123-5"></script>
   <script src="src/ui/shared/persistenceStatus.js?v=20261123-5"></script>
   <script src="src/vendor/qrcode.js?v=20261109-1"></script>
-  <script src="src/utils/businessNumbers.js?v=20261125-2"></script>
   <script src="src/domains/business/productUnits.js?v=20261125-2"></script>
   <script src="src/invoicing/schema.js?v=20261109-1"></script>
   <script src="src/invoicing/providers.js?v=20261109-1"></script>

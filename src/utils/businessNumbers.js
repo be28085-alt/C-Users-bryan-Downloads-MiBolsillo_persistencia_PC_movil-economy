@@ -60,10 +60,11 @@
     if (![',', '.'].includes(value)) throw new Error('Separador decimal inválido.');
     return value;
   }
-  function formatMoney(value, signed = false, decimalSeparator = '.') {
+  function formatMoney(value, signed = false, decimalSeparator = ',') {
     const result = partsAtScale(value, 2);
     const sign = result.negative ? '-' : signed && result.amount > 0n ? '+' : '';
-    return `${sign}${group(result.whole)}${separator(decimalSeparator)}${result.fraction} COP`;
+    const fraction = result.fraction === '00' ? '' : separator(decimalSeparator) + result.fraction;
+    return `${sign}${group(result.whole)}${fraction} COP`;
   }
   function moneyInput(value, scale = 4, decimalSeparator = '.') {
     checkScale(scale);

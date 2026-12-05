@@ -315,3 +315,27 @@
   .business-manager .bm-kpis strong,
   #view-negocio .bm-kpis strong { font-size: 1.45rem; }
 }
+
+/* Recetas y estimaciones: resumen compacto; el desglose se abre a petición. */
+.business-manager .production-catalog .bm-table-wrap th { white-space: normal; }
+.business-manager .production-catalog .bm-table-wrap td { vertical-align: top; }
+.production-catalog summary { cursor: pointer; color: var(--app-primary); padding: 8px 0; }
+.production-catalog summary:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 3px; }
+.production-catalog details { min-width: 0; }
+.production-catalog details[open] { min-width: min(240px, 100%); }
+.production-catalog dt { font-weight: 600; margin-top: 10px; }
+.production-catalog dd { margin: 3px 0 10px; }
+.production-catalog ul { padding-left: 18px; }
+.production-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 160px; max-width: 250px; }
+.production-actions .bm-row-actions { display: contents; }
+@media (max-width: 799px) {
+  .business-manager .production-catalog td[data-label="Composición"],
+  .business-manager .production-catalog td[data-label="Desglose y variación"],
+  #view-negocio .production-catalog td[data-label="Composición"],
+  #view-negocio .production-catalog td[data-label="Desglose y variación"] { grid-template-columns: minmax(0, 1fr); }
+  .business-manager .production-catalog td[data-label="Composición"]::before,
+  .business-manager .production-catalog td[data-label="Desglose y variación"]::before,
+  #view-negocio .production-catalog td[data-label="Composición"]::before,
+  #view-negocio .production-catalog td[data-label="Desglose y variación"]::before { display: none; }
+  .production-actions { max-width: none; min-width: 0; }
+}

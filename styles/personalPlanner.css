@@ -1,0 +1,10 @@
+/* Controles personales; no modifican las pantallas de Mi Negocio. */
+[data-personal-range] { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:16px; margin:0 0 16px; background:var(--app-surface,#fff); border:1px solid var(--pc-border,#d6e4ea); border-radius:10px; }
+[data-personal-range] label { display:flex; flex-direction:column; gap:6px; font-size:.85rem; color:var(--app-text-muted,#547487); }
+[data-personal-range] [hidden] { display:none !important; }
+[data-personal-range] input, [data-personal-range] select { min-height:42px; max-width:100%; border:1px solid var(--pc-border,#d6e4ea); border-radius:7px; padding:8px; background:#fff; color:var(--app-text,#173d50); }
+[data-personal-range] button, [data-plan-open] { min-height:42px; border:1px solid var(--app-primary,#24576b); border-radius:7px; padding:8px 14px; background:var(--app-primary,#24576b); color:#fff; cursor:pointer; }
+[data-plan-open] { margin:0 0 16px; }
+[data-range-status] { flex-basis:100%; margin:0; }
+[data-plan-row] { border-bottom:1px solid var(--pc-border,#d6e4ea); padding:12px 0; margin-bottom:12px; }
+@media(max-width:600px) { [data-personal-range] label { flex:1 1 140px; min-width:0; } [data-personal-range] button { flex:1 1 140px; } }

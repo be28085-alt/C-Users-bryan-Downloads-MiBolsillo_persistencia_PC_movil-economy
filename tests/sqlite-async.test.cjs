@@ -35,6 +35,88 @@ function transport(handler) {
   vm.runInContext(source, context);
   return { backend: context.MiBolsilloSQLiteBackend, initial };
 }
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((accept, fail) => {
+    resolve = accept;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+test('las lecturas fuera de orden nunca reemplazan la respuesta de una consulta más reciente', async () => {
+  for (const order of ['old-first', 'new-first']) {
+    const old = deferred(),
+      latest = deferred();
+    let calls = 0;
+    const t = transport(() => ({
+      ok: true,
+      json: () => (++calls === 1 ? old.promise : latest.promise),
+    }));
+    const oldRaw = JSON.stringify({ ...JSON.parse(t.initial), revision: 'r2' });
+    const latestRaw = JSON.stringify({ ...JSON.parse(t.initial), revision: 'r3' });
+    const first = t.backend.refresh(),
+      second = t.backend.refresh();
+    // request espera primero fetch y después JSON; ambos cuerpos quedan pendientes.
+    await Promise.resolve();
+    await Promise.resolve();
+    if (order === 'old-first') {
+      old.resolve({ raw: oldRaw, revision: 'r2' });
+      assert.equal(await first, t.initial);
+      latest.resolve({ raw: latestRaw, revision: 'r3' });
+    } else {
+      latest.resolve({ raw: latestRaw, revision: 'r3' });
+      await second;
+      old.resolve({ raw: oldRaw, revision: 'r2' });
+    }
+    await Promise.all([first, second]);
+    assert.equal(t.backend.getItem(), latestRaw);
+  }
+});
+
+test('un GET anterior o durante el PATCH no puede reemplazar su confirmación', async () => {
+  for (const moment of ['before', 'during']) {
+    const read = deferred(),
+      write = deferred();
+    const t = transport((url, options) => ({
+      ok: true,
+      json: () => (options.method === 'GET' ? read.promise : write.promise),
+    }));
+    const next = JSON.parse(t.initial);
+    next.revision = 'write-confirmed';
+    let reading;
+    if (moment === 'before') reading = t.backend.refresh();
+    const saving = t.backend.setItem('state', JSON.stringify(next), t.initial);
+    if (moment === 'during') reading = t.backend.refresh();
+    write.resolve({ revision: next.revision });
+    await saving;
+    read.resolve({ raw: t.initial, revision: 'r1' });
+    assert.equal(await reading, JSON.stringify(next));
+    assert.equal(t.backend.getWriteStatus().confirmedOperation, next.revision);
+  }
+});
+
+test('un fallo de lectura superado no borra el éxito actual; sesión y permisos siguen protegidos', async () => {
+  for (const status of [500, 401, 403]) {
+    const old = deferred();
+    let calls = 0;
+    const t = transport(() =>
+      ++calls === 1 ? old.promise : { ok: true, json: async () => ({ unchanged: true }) },
+    );
+    const first = t.backend.refresh();
+    await t.backend.refresh();
+    old.resolve({ ok: false, status, json: async () => ({ error: 'rechazo ficticio' }) });
+    if (status === 500) assert.equal(await first, t.initial);
+    else {
+      await assert.rejects(
+        first,
+        (error) => error.code === (status === 401 ? 'session' : 'authorization'),
+      );
+    }
+    assert.equal(t.backend.getItem(), t.initial);
+  }
+});
 test('SQLite async: envía solo cambios y mantiene caché anterior hasta confirmar el COMMIT', async () => {
   let release, request, serverRaw;
   const { backend, initial } = transport(async (url, options) => {

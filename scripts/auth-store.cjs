@@ -8,6 +8,7 @@ const { validateFinancialState } = require('./financial-validation.cjs');
 const { createPrivateSnapshot } = require('./private-files.cjs');
 const { authorizeState } = require('./state-authorization.cjs');
 const { initializeReceipts, receipts } = require('./storage-receipts.cjs');
+const { createEmailCodes, normalizeEmail } = require('./email-code-store.cjs');
 const { SESSION_DEFAULTS } = require('./security-policy.cjs');
 if (typeof argon2 !== 'function') {
   throw new Error('El acceso por cuenta requiere Node.js 24.22 o posterior con Argon2id.');
@@ -137,9 +138,11 @@ function openAccounts(
   filename,
   {
     secureCookies = false,
+    crossSiteCookies = false,
     sessionSeconds = SESSION_DEFAULTS.sessionSeconds,
     idleMs = SESSION_DEFAULTS.idleMs,
     maxSessions = SESSION_DEFAULTS.maxSessions,
+    emailOptions = null,
   } = {},
 ) {
   let backupPath = null;
@@ -180,9 +183,10 @@ function openAccounts(
     token_hash TEXT PRIMARY KEY REFERENCES auth_sessions(token_hash) ON DELETE CASCADE,
     last_seen INTEGER NOT NULL)`);
   db.prepare('DELETE FROM auth_sessions WHERE expires_at <= ?').run(Date.now());
+  const emailCodes = emailOptions ? createEmailCodes(db, emailOptions) : null;
   const publicUser = (row) => ({ id: Number(row.id), nombre: row.nombre, email: row.email });
   const cookieFor = (value) =>
-    `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict;${secureCookies ? ' Secure;' : ''} Max-Age=${value ? sessionSeconds : 0}`;
+    `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=${crossSiteCookies && secureCookies ? 'None' : 'Strict'};${secureCookies ? ' Secure;' : ''} Max-Age=${value ? sessionSeconds : 0}`;
   function sessionValues(user) {
     const token = randomBytes(32).toString('hex');
     const csrfToken = randomBytes(32).toString('hex');
@@ -200,8 +204,13 @@ function openAccounts(
   }
   return {
     backupPath,
+    emailVerification: Boolean(emailCodes),
+    requestEmailCode(email, purpose) {
+      if (!emailCodes) throw error(503, 'El envío de códigos todavía no está configurado.');
+      return emailCodes.issue(email, purpose);
+    },
     /** Crea identidad, estado vacío y sesión en una transacción; no devuelve hashes. */
-    async register({ nombre, email, password } = {}, { replaceToken } = {}) {
+    async register({ nombre, email, password, code } = {}, { replaceToken } = {}) {
       if (typeof nombre !== 'string' || !nombre.trim() || nombre.trim().length > 100) {
         throw error(400, 'Escribe un nombre de 1 a 100 caracteres.');
       }
@@ -217,10 +226,12 @@ function openAccounts(
       }
       nombre = nombre.trim();
       email = email.trim().toLowerCase();
+      const proof = emailCodes ? emailCodes.check(email, 'register', code) : null;
       const salt = randomBytes(32);
       const hash = await passwordHash(password, salt);
       db.exec('BEGIN IMMEDIATE');
       try {
+        if (proof) emailCodes.consume(proof);
         const result = db
           .prepare(
             "INSERT INTO auth_users(nombre,email,password_algorithm,password_salt,password_hash,created_at) VALUES(?,?,'argon2id',?,?,?)",
@@ -242,6 +253,38 @@ function openAccounts(
         if (failure.message.includes('UNIQUE')) {
           throw error(409, 'Ya existe una cuenta con ese correo.');
         }
+        throw failure;
+      }
+    },
+    /** Restablece solo con prueba de correo; revoca sesiones sin tocar finanzas ni iniciar sesión. */
+    async resetPassword({ email, code, newPassword } = {}) {
+      if (!emailCodes) throw error(503, 'El envío de códigos todavía no está configurado.');
+      email = normalizeEmail(email);
+      if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+        throw error(400, 'La contraseña debe tener entre 8 y 128 caracteres.');
+      }
+      const proof = emailCodes.check(email, 'reset', code);
+      const salt = randomBytes(32),
+        hash = await passwordHash(newPassword, salt);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const account = db
+          .prepare('SELECT id,email,password_hash FROM auth_users WHERE email=?')
+          .get(email);
+        emailCodes.consume(proof, account);
+        db.prepare('UPDATE auth_users SET password_salt=?,password_hash=? WHERE id=?').run(
+          salt,
+          hash,
+          account.id,
+        );
+        db.prepare('DELETE FROM auth_sessions WHERE user_id=?').run(account.id);
+        db.exec('COMMIT');
+        return {
+          ok: true,
+          message: 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.',
+        };
+      } catch (failure) {
+        db.exec('ROLLBACK');
         throw failure;
       }
     },

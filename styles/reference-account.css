@@ -16,6 +16,17 @@
 .account-primary:hover { background: var(--app-primary-hover); }
 .account-link { color: var(--app-primary); border: 1px solid var(--app-border); background: #fff; margin-top: 18px; }
 .account-note { color: var(--app-text-muted); }
+.account-description { margin: -12px 0 22px; color: var(--app-text-body); font-size: .9375rem; line-height: 1.6; }
+.account-step { margin: 0 0 20px; padding: 8px 12px; border-radius: 8px; background: var(--app-primary-soft, #edf5f7); color: var(--app-primary); font-size: .8125rem; font-weight: 600; }
+.account-help, #account-code-note { font-size: .8125rem; line-height: 1.6; color: var(--app-text-muted); }
+.account-help { margin: -6px 0 16px; }
+.account-card .account-show-password { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .875rem; font-weight: 400; }
+.account-card .account-show-password input { width: 18px; min-height: 18px; height: 18px; margin: 0; accent-color: var(--app-primary); }
+.account-success { padding: 12px; border: 1px solid #a5caba; border-radius: 8px; background: #eff8f2; color: #225c41; font-size: .875rem; line-height: 1.6; }
+.account-card [hidden] { display: none !important; }
+.account-card [aria-invalid="true"] { border-color: #a52a32; }
+.account-card #account-code { text-align: center; letter-spacing: .3em; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.account-card #account-forgot, .account-card #account-change-email { border: 0; margin-top: 8px; text-decoration: underline; }
 @media (max-width:480px) {
   #account-access { padding: max(32px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom)); }
   .account-card { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 16px 0; }

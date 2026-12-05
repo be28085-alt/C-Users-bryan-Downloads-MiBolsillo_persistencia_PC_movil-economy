@@ -56,7 +56,7 @@
       select.disabled = value || !rows.length;
     }
     async function request(url, options = {}) {
-      const response = await fetch(url, {
+      const response = await (window.MiBolsilloApi?.fetch || fetch)(url, {
         credentials: 'same-origin',
         cache: 'no-store',
         ...options,

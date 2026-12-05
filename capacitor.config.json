@@ -2,7 +2,7 @@
   "appId": "com.mibolsillo.app",
   "appName": "MiBolsillo",
   "webDir": "dist/android-web",
-  "loggingBehavior": "debug",
+  "loggingBehavior": "none",
   "server": {
     "hostname": "localhost",
     "androidScheme": "https"

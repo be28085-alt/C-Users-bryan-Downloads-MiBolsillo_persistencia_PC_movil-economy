@@ -22,6 +22,12 @@ La migración solicita foreign_keys y busy_timeout antes de BEGIN IMMEDIATE, val
 
 No hay una migración down destructiva automática. Sobre una copia aislada, cerrar escritores y volver a abrir la instantánea previa en otra ruta permite comparar/restaurar el estado original. Nunca reemplazar una base abierta ni conservar sus WAL/SHM junto a un archivo principal de otra versión. Las pruebas verifican rollback de DDL/registro y apertura íntegra del snapshot previo.
 
-**No se aplicó ninguna migración a producción.** El comando de esta fase bloquea esa aplicación. Para una intervención real futura se requiere: autorización expresa, inventario/ACL, respaldo consistente privado, integrity/FK checks, ensayo de restauración, prueba sobre copia, comparación de documentos/usuarios/sesiones/relaciones, parada controlada, plan de reversión y aprobación del procedimiento. No basta con quitar la comprobación de ruta.
+El comando de fase 6 bloquea la aplicación a producción. Para una intervención real se requiere: autorización expresa, inventario/ACL, respaldo consistente privado, integrity/FK checks, ensayo de restauración, prueba sobre copia, comparación de documentos/usuarios/sesiones/relaciones, parada controlada, plan de reversión y aprobación del procedimiento. No basta con quitar la comprobación de ruta.
 
 El índice se justifica por EXPLAIN QUERY PLAN y conservación exacta del orden de recibos incluso con fechas empatadas. No se indexaron todas las entidades JSON ni se hizo optimización general de fase 7. Los triggers no sustituyen el validador, la autorización o una revisión contable.
+
+## 007-001: códigos de correo
+
+El selector explícito `--email-codes` del CLI prepara las tablas privadas `auth_email_codes` y `auth_email_schema` con versión/checksum separados. Conserva la transacción, snapshot y restricción a copias aisladas; no se aplica desde el servidor ni convierte datos históricos. Ver [VERIFICACION_CORREO.md](VERIFICACION_CORREO.md).
+
+El 5 de diciembre de 2026 se aplicó 007-001 a la instalación local habitual con autorización expresa del usuario. La herramienta administrativa separada `scripts/activate-email-schema.cjs` conserva el modo de solo lectura por defecto y requiere `--db` y `--apply` para intervenir. Antes del COMMIT verifica respaldo, ensayo y recuperación, integridad/FK y una huella de todas las tablas, valores, objetos de esquema preexistentes y user_version. La validación dentro de la transacción provoca rollback ante un cambio inesperado. El servidor nunca la importa; el CLI anterior conserva sus límites. No se cambió el histórico financiero ni se aplicó 006-001 por esta activación.

@@ -12,24 +12,25 @@ vm.runInContext(
 );
 const N = context.BusinessNumbers;
 
-test('COP muestra miles, dos centavos y redondeo decimal exacto sin reinterpretar valores guardados', () => {
+test('COP omite centavos cero y conserva fracciones y redondeo sin reinterpretar valores guardados', () => {
   for (const [value, expected] of [
-    [10490, '10.490.00 COP'],
-    ['11500.00', '11.500.00 COP'],
-    ['4416.6667', '4.416.67 COP'],
-    [10.49, '10.49 COP'],
-    [11.5, '11.50 COP'],
-    [0, '0.00 COP'],
-    ['1.005', '1.01 COP'],
-    ['-1.005', '-1.01 COP'],
-    ['999.995', '1.000.00 COP'],
-    [1e-7, '0.00 COP'],
+    [10490, '10.490 COP'],
+    ['11500.00', '11.500 COP'],
+    ['4416.6667', '4.416,67 COP'],
+    [10.49, '10,49 COP'],
+    [11.5, '11,50 COP'],
+    [0, '0 COP'],
+    ['1.005', '1,01 COP'],
+    ['-1.005', '-1,01 COP'],
+    ['999.995', '1.000 COP'],
+    [1e-7, '0 COP'],
   ]) {
     assert.equal(N.formatMoney(value), expected);
   }
-  assert.equal(N.formatMoney('10490.00', false, ','), '10.490,00 COP');
-  assert.equal(N.formatMoney('10490.00', true), '+10.490.00 COP');
-  assert.equal(N.formatMoney('-0.004', true), '0.00 COP');
+  assert.equal(N.formatMoney('10490.00', false, ','), '10.490 COP');
+  assert.equal(N.formatMoney('10490.00', true), '+10.490 COP');
+  assert.equal(N.formatMoney('-0.004', true), '0 COP');
+  assert.equal(N.formatMoney('10.49', false, '.'), '10.49 COP');
   assert.throws(() => N.formatMoney(Infinity));
   assert.throws(() => N.formatMoney('10.490,00'));
 });

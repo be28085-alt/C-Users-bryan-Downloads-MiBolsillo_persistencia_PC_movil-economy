@@ -2,11 +2,15 @@
 
 <html lang="es">
  <head>
+  <script src="src/utils/apiEnvironment.js"></script>
+  <script src="src/utils/apiClient.js"></script>
   <script src="src/ui/shared/authGuard.js?v=20261123-5"></script>
+  <script src="src/ui/shared/loadingFeedback.js" defer></script>
+  <link rel="stylesheet" href="styles/loadingFeedback.css">
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
   <title>
-   Control de Financiera personal y mini empresarial
+   MiBolsillo · Finanzas personales y Mi Negocio
   </title>
   <!-- Google Fonts: Plus Jakarta Sans & Inter -->
   <link href="https://fonts.googleapis.com" rel="preconnect"/>
@@ -26,6 +30,7 @@
    <link rel="stylesheet" href="styles/reference-mobile.css?v=20261123-1">
   <link rel="stylesheet" href="styles/backup-controls.css?v=20261123-5">
 <link rel="stylesheet" href="styles/formGuidance.css?v=20261125-5">
+  <link rel="stylesheet" href="styles/personalPlanner.css">
 </head>
  <body>
   <!-- CONTENEDOR PRINCIPAL: SIDEBAR + MAIN AREA -->
@@ -132,12 +137,14 @@
      </li>
     </ul>
     <ul class="sidebar-nav-list" id="navEmpresarial" style="display: none;">
+     <li class="app-menu-heading">Operación diaria</li>
      <li><button class="nav-item-btn" data-view="negocio-dashboard" data-business-icon="dashboard" onclick="pcApp.switchView('negocio-dashboard')"><span class="nav-icon" aria-hidden="true"></span><span>Inicio</span></button></li>
      <li><button class="nav-item-btn" data-view="negocio-inventario" data-business-icon="inventory" onclick="pcApp.switchView('negocio-inventario')"><span class="nav-icon" aria-hidden="true"></span><span>Inventario</span></button></li>
      <li><button class="nav-item-btn" data-view="negocio-ventas" data-business-icon="sales" onclick="pcApp.switchView('negocio-ventas')"><span class="nav-icon" aria-hidden="true"></span><span>Ventas</span></button></li>
      <li><button class="nav-item-btn" data-view="negocio-productos" data-business-icon="products" onclick="pcApp.switchView('negocio-productos')"><span class="nav-icon" aria-hidden="true"></span><span>Productos / utilidad</span></button></li>
      <li><button class="nav-item-btn" data-view="negocio-caja" data-business-icon="cash" onclick="pcApp.switchView('negocio-caja')"><span class="nav-icon" aria-hidden="true"></span><span>Caja / flujo de efectivo</span></button></li>
      <li><button class="nav-item-btn" data-view="negocio-gastos" data-business-icon="expenses" onclick="pcApp.switchView('negocio-gastos')"><span class="nav-icon" aria-hidden="true"></span><span>Gastos del negocio</span></button></li>
+     <li class="app-menu-heading">Consulta y administración</li>
      <li><button class="nav-item-btn" data-view="negocio-informes" data-business-icon="products" onclick="pcApp.switchView('negocio-informes')"><span class="nav-icon" aria-hidden="true"></span><span>Informes</span></button></li>
      <li><button class="nav-item-btn" data-view="negocio-gestion" data-business-icon="contacts" onclick="pcApp.switchView('negocio-gestion')"><span class="nav-icon" aria-hidden="true"></span><span>Gestión</span></button></li>
      <li><button class="nav-item-btn" data-view="perfil" data-business-icon="contacts" onclick="pcApp.switchView('perfil')"><span class="nav-icon" aria-hidden="true"></span><span>Tu espacio</span></button></li>
@@ -145,7 +152,7 @@
     </ul>
     <!-- Pie del Sidebar: Academic & User -->
     <div class="sidebar-footer">
-     <div class="sidebar-user-capsule" onclick="pcApp.switchView('perfil')">
+     <button type="button" class="sidebar-user-capsule app-profile-button" onclick="pcApp.switchView('perfil')" aria-label="Abrir mi perfil">
       <div class="user-avatar-mini" id="sidebarAvatar">
        BE
       </div>
@@ -157,7 +164,7 @@
         —
        </small>
       </div>
-     </div>
+     </button>
     </div>
    </aside>
    <!-- ================================================================
@@ -235,13 +242,13 @@
        </div>
        <div class="view-controls-bar">
         <div class="month-picker-pill">
-         <button onclick="pcApp.cambiarMes(-1)">
+         <button onclick="pcApp.cambiarMes(-1)" aria-label="Mes anterior">
           ‹
          </button>
          <span id="lblDashboardMonth">
           Octubre de 2026
          </span>
-         <button onclick="pcApp.cambiarMes(1)">
+         <button onclick="pcApp.cambiarMes(1)" aria-label="Mes siguiente">
           ›
          </button>
         </div>
@@ -253,7 +260,7 @@
        <div class="kpi-card hero-teal">
         <div class="kpi-card-top">
          <span class="kpi-label">
-          Saldo total
+          Saldo acumulado
          </span>
          <button class="btn-kpi-eye" onclick="pcApp.toggleOcultarSaldo()" title="Ocultar/Mostrar saldo">
           👁️
@@ -264,7 +271,7 @@
         </div>
         <div class="kpi-sub-badge teal">
          <span>
-          Disponible en cuentas
+          Incluye todos los períodos
          </span>
         </div>
        </div>
@@ -615,7 +622,7 @@
        </button>
       </div>
       <div class="pc-card">
-       <form id="formRegistrarMovimiento" onsubmit="event.preventDefault(); pcApp.handleGuardarMovimientoForm();">
+       <form id="formRegistrarMovimiento" onsubmit="pcApp.handleGuardarMovimientoForm(event);">
         <div class="form-2col-layout">
          <!-- Columna Izquierda: Formulario -->
          <div>
@@ -631,7 +638,7 @@
            <label style="font-size: 0.78rem; font-weight: 700; color: var(--pc-text-muted); text-transform: uppercase;">
             Importe en Pesos Colombianos
            </label>
-           <input class="amount-input-giant" id="regInputMonto" min="0.01" onfocus="if(this.value === '0.00' || this.value === '0') this.value = ''" oninput="pcApp.updateLiveImpact()" placeholder="0.00" step="0.01" type="number" value=""/>
+           <input class="amount-input-giant" id="regInputMonto" min="0.01" onfocus="if(this.value === '0.00' || this.value === '0') this.value = ''" oninput="pcApp.updateLiveImpact()" placeholder="0" step="0.01" type="text" inputmode="decimal" data-money-scale="2" value=""/>
            <span style="font-weight: 700; color: var(--pc-text-muted);">
             COP ($)
            </span>
@@ -1418,7 +1425,7 @@
        <label for="modalQuickValor">
         Importe (COP)
        </label>
-       <input class="pc-input" id="modalQuickValor" min="0.01" placeholder="Ej. 50000.00" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="modalQuickValor" min="0.01" placeholder="0" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
       <div class="pc-form-group">
        <label for="modalQuickConcepto">
@@ -1497,13 +1504,13 @@
        <label for="inputMetaObjetivo">
         Monto objetivo total (COP)
        </label>
-       <input class="pc-input" id="inputMetaObjetivo" min="0.01" placeholder="Ej. 1500000.00" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="inputMetaObjetivo" min="0.01" placeholder="0" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
       <div class="pc-form-group">
        <label for="inputMetaAhorrado">
         Ahorro inicial ya disponible (COP)
        </label>
-       <input class="pc-input" id="inputMetaAhorrado" min="0" placeholder="0.00" step="0.01" type="number" value=""/>
+       <input class="pc-input" id="inputMetaAhorrado" min="0" placeholder="0" step="0.01" type="text" inputmode="decimal" data-money-scale="2" value=""/>
       </div>
       <div class="pc-form-group">
        <label for="inputMetaPlazo">
@@ -1540,7 +1547,7 @@
        <label for="inputAporteMetaValor">
         Monto a aportar (COP)
        </label>
-       <input class="pc-input" id="inputAporteMetaValor" min="0.01" placeholder="Ej. 100000.00" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="inputAporteMetaValor" min="0.01" placeholder="0" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
      </div>
      <div class="pc-modal-footer">
@@ -1576,19 +1583,19 @@
        <label for="inputDeudaMontoInicial">
         Monto total inicial (COP)
        </label>
-       <input class="pc-input" id="inputDeudaMontoInicial" min="0.01" placeholder="Ej. 1200000.00" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="inputDeudaMontoInicial" min="0.01" placeholder="0" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
       <div class="pc-form-group">
        <label for="inputDeudaSaldoPendiente">
         Saldo pendiente actual (COP)
        </label>
-       <input class="pc-input" id="inputDeudaSaldoPendiente" min="0" placeholder="Ej. 800000.00" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="inputDeudaSaldoPendiente" min="0" placeholder="0" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
       <div class="pc-form-group">
        <label for="inputDeudaCuota">
         Valor cuota mensual (COP)
        </label>
-       <input class="pc-input" id="inputDeudaCuota" min="0.01" placeholder="Ej. 100000.00" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="inputDeudaCuota" min="0.01" placeholder="0" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
       <div class="pc-form-group">
        <label for="inputDeudaCondiciones">
@@ -1629,7 +1636,7 @@
        <label for="inputAbonoDeudaValor">
         Monto del abono (COP)
        </label>
-       <input class="pc-input" id="inputAbonoDeudaValor" min="0.01" placeholder="Ej. 80000.00" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="inputAbonoDeudaValor" min="0.01" placeholder="0" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
       <div class="pc-form-group"><label for="inputAbonoDeudaCuenta">Cuenta de salida</label><select class="pc-input" id="inputAbonoDeudaCuenta" required></select></div>
       <div class="pc-form-group"><label for="inputAbonoDeudaFecha">Fecha del pago</label><input class="pc-input" id="inputAbonoDeudaFecha" type="date" required/></div>
@@ -1662,7 +1669,7 @@
        <label for="inputPresupuestoGlobal">
         Límite mensual total (COP)
        </label>
-       <input class="pc-input" id="inputPresupuestoGlobal" min="0.01" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="inputPresupuestoGlobal" min="0.01" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
      </div>
      <div class="pc-modal-footer">
@@ -1704,7 +1711,7 @@
        <label for="inputPerfilSaldoInicial">
         Saldo inicial (COP)
        </label>
-       <input class="pc-input" id="inputPerfilSaldoInicial" required="" step="0.01" type="number"/>
+       <input class="pc-input" id="inputPerfilSaldoInicial" required="" step="0.01" type="text" inputmode="decimal" data-money-scale="2"/>
       </div>
      </div>
      <div class="pc-modal-footer">
@@ -1864,19 +1871,24 @@
   </script>
   <script src="src/domains/personal/personalCommands.js"></script>
   <script src="src/storage/personalRepository.js"></script>
+  <script src="src/domains/personal/planningDomain.js"></script>
   <script src="src/services/stateNormalizer.js"></script>
   <script src="src/services/finanzasCore.js?v=20261123-5">
   </script>
   <script src="src/utils/shared.js?v=20261104-1">
   </script>
+  <script src="src/ui/shared/personalExperience.js"></script>
+  <script src="src/ui/shared/accessibleDialogs.js"></script>
   <script src="src/ui/shared/formOperations.js"></script>
   <script src="src/ui/shared/visualPalette.js"></script>
+  <script src="src/utils/businessNumbers.js?v=20261125-2"></script>
+  <script src="src/ui/shared/moneyInputs.js"></script>
+  <script src="src/ui/shared/personalPlanner.js"></script>
   <script src="src/utils/desktop.js?v=20261125-8">
   </script>
    <script src="src/services/exportService.js?v=20261123-5"></script>
   <script src="src/ui/shared/persistenceStatus.js?v=20261123-5"></script>
   <script src="src/vendor/qrcode.js?v=20261109-1"></script>
-  <script src="src/utils/businessNumbers.js?v=20261125-2"></script>
   <script src="src/domains/business/productUnits.js?v=20261125-2"></script>
   <script src="src/invoicing/schema.js?v=20261109-1"></script>
   <script src="src/invoicing/providers.js?v=20261109-1"></script>

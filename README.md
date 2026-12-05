@@ -18,6 +18,8 @@ No hay sincronización con la nube ni entre dispositivos. El paquete Android ind
 
 ## Dónde está cada cosa
 
+Para preparar una instalación pública con disco persistente, consulte [Despliegue de producción](docs/DESPLIEGUE_PRODUCCION.md). `npm run build:server` genera una entrega verificable sin bases ni credenciales. El inicio productivo requiere configuración explícita y HTTPS; la guía incluye las comprobaciones pendientes en el servidor real.
+
 | Ruta | Contenido |
 |---|---|
 | `index.html`, `desktop.html`, `mobile.html` | Entrada adaptable e interfaces web activas completas |

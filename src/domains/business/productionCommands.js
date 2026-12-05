@@ -271,6 +271,20 @@
         state.formulas.push(copy);
         return result('formulas', copy);
       },
+      /** Ajusta solo la política de precio; conserva la referencia de costo y el precio vigente. */
+      saveRecipePricing(state, data) {
+        const recipe = find(state, 'formulas', data.id);
+        revision(recipe, data);
+        const precio = clone(data.precio);
+        D.estimate(state, { ...recipe, precio }, recipe.cantidadBase);
+        recipe.precio = precio;
+        recipe.revision = (recipe.revision || 0) + 1;
+        return result(
+          'formulas',
+          recipe,
+          'Configuración guardada. El precio de venta sigue vigente hasta confirmar la sugerencia.',
+        );
+      },
       applyRecipePrice(state, data) {
         const recipe = find(state, 'formulas', data.id),
           product = find(state, 'productos', recipe.productoId);

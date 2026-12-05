@@ -44,3 +44,10 @@ id_ed25519
 *.log
 *.user
 *.user.*
+
+# Claves de firma Android
+*.jks
+*.keystore
+
+# Credenciales locales SMTP cifradas con DPAPI
+.email-secrets.xml

@@ -199,13 +199,17 @@
     getLimitesCategorias(anio = this.state.periodoAnio, mes = this.state.periodoMes) {
       return {
         ...(this.state.presupuestosPorPeriodo?.[this.clavePeriodo(anio, mes)]?.limitesCategorias ||
-          {}),
+          window.PersonalPlanningDomain.limits(this.state, anio, mes)),
       };
     }
 
-    getCategorias() {
+    getCategorias(history = false) {
       return {
-        gasto: window.CATEGORIAS_GASTO || [],
+        gasto: window.PersonalPlanningDomain.categories(
+          this.state,
+          window.CATEGORIAS_GASTO || [],
+          history,
+        ),
         ingreso: window.CATEGORIAS_INGRESO || [],
       };
     }
@@ -256,6 +260,7 @@
         }
         next.periodoAnio = period.getFullYear();
         next.periodoMes = period.getMonth();
+        window.PersonalPlanningDomain.materialize(next);
         return { ok: true };
       });
     }
@@ -321,13 +326,36 @@
     }
 
     calcGastosPorCategoria() {
-      return this.getMovimientosPeriodo().reduce((acc, mov) => {
-        if (mov.tipo !== 'GASTO') return acc;
-        const cat = mov.categoria || 'Otros';
-        acc[cat] =
-          Math.round(((acc[cat] || 0) + (Number(mov.valor) || 0) + Number.EPSILON) * 100) / 100;
-        return acc;
-      }, {});
+      return Object.fromEntries(
+        window.PersonalBudgetDomain.calcularDesgloseCategorias(
+          {},
+          this.getMovimientosPeriodo(),
+        ).map((row) => [row.categoria, row.gastado]),
+      );
+    }
+
+    /**
+     * Proyección común de Inicio y Mi plan: límites y egresos del mes seleccionado.
+     * Conserva nombres históricos y categorías sin asignación, sin modificar movimientos.
+     * @returns {Array<object>} Categorías con identidad, nombre, icono y consumo decimal.
+     */
+    getCategoriasPresupuesto() {
+      const categories = this.getCategorias(true).gasto;
+      const metadata = new Map(categories.map((category) => [category.id, category]));
+      const limits = {
+        ...Object.fromEntries(categories.map((category) => [category.id, 0])),
+        ...this.getLimitesCategorias(),
+      };
+      return window.PersonalBudgetDomain.calcularDesgloseCategorias(
+        limits,
+        this.getMovimientosPeriodo(),
+      ).map((row) => ({
+        ...metadata.get(row.categoria),
+        id: row.categoria,
+        nombre: metadata.get(row.categoria)?.nombre || row.categoria,
+        icon: metadata.get(row.categoria)?.icon || '·',
+        ...row,
+      }));
     }
 
     calcPresupuestoStatus() {
@@ -372,7 +400,13 @@
     }
 
     getPresupuestoPeriodo(anio = this.state.periodoAnio, mes = this.state.periodoMes) {
-      return Number(this.state.presupuestosPorPeriodo?.[this.clavePeriodo(anio, mes)]?.limite) || 0;
+      const saved = this.state.presupuestosPorPeriodo?.[this.clavePeriodo(anio, mes)]?.limite;
+      const plan = window.PersonalPlanningDomain.effective(this.state, anio, mes);
+      return saved !== undefined
+        ? Number(saved)
+        : plan?.sumar
+          ? window.FinanzasDecimal.sum(plan.categorias.map((c) => c.limite))
+          : 0;
     }
 
     getMensajePresupuesto(status = this.calcPresupuestoStatus()) {
@@ -436,9 +470,18 @@
       return this.persistirEstado({ ...this.state, movimientos });
     }
 
-    async actualizarMovimiento(id, datos) {
-      const original = (this.state.movimientos || []).find((m) => m.id === id);
-      if (!original) return { error: 'El movimiento no pertenece a tus datos actuales.' };
+    /**
+     * Edita bajo bloqueo comparando con la copia que abrió el formulario, si se proporciona.
+     * Sin opciones conserva el contrato anterior: usa la copia visible al invocar el comando.
+     * El conflicto devuelve error y conserva tanto el registro confirmado como el borrador.
+     */
+    async actualizarMovimiento(id, datos, { expectedMovement } = {}) {
+      const visible = (this.state.movimientos || []).find((m) => m.id === id);
+      if (!visible) return { error: 'El movimiento no pertenece a tus datos actuales.' };
+      const original = JSON.parse(JSON.stringify(expectedMovement || visible));
+      if (original.id !== id) {
+        return { error: 'La copia del movimiento no corresponde al registro.' };
+      }
       if (original.abonoDeudaId) {
         return {
           error: 'Este egreso está vinculado a un pago de deuda y no se puede editar por separado.',
@@ -513,15 +556,46 @@
     evaluarAlertas() {
       const estado = this.getPresupuesto(this.state.periodoAnio, this.state.periodoMes);
       const desglose = this.getPresupuestoDesglose(this.state.periodoAnio, this.state.periodoMes);
+      const names = new Map(this.getCategorias(true).gasto.map((c) => [c.id, c.nombre]));
       const domain = window.PersonalBudgetDomain;
       const alertasHabilitadas = this.state.usuario?.alertasPresupuesto !== false;
-      return domain ? domain.evaluarAlertas(estado, desglose, alertasHabilitadas) : [];
+      return domain
+        ? domain.evaluarAlertas(
+            estado,
+            desglose.map((row) => ({
+              ...row,
+              categoria: names.get(row.categoria) || row.categoria,
+            })),
+            alertasHabilitadas,
+          )
+        : [];
     }
 
-    actualizarPresupuesto(monto) {
-      return this.escribirPersonal((next) =>
-        window.PersonalCommands.actualizarPresupuesto(next, monto),
-      );
+    /** El mes del editor se comprueba tras refrescar y bajo el bloqueo compartido, antes de guardar. */
+    actualizarPresupuesto(monto, { expectedPeriod = this.clavePeriodo() } = {}) {
+      return this.escribirPersonal((next) => {
+        if (
+          window.PersonalBudgetDomain.clavePeriodo(next.periodoAnio, next.periodoMes) !==
+          expectedPeriod
+        ) {
+          throw new Error(
+            'Cambió el mes. Conserva el importe y abre nuevamente el presupuesto del mes que deseas editar.',
+          );
+        }
+        return window.PersonalCommands.actualizarPresupuesto(next, monto);
+      });
+    }
+
+    guardarPlanCategorias(categorias, sumar = true, { expectedPeriod = this.clavePeriodo() } = {}) {
+      return this.escribirPersonal((next) => {
+        if (
+          window.PersonalBudgetDomain.clavePeriodo(next.periodoAnio, next.periodoMes) !==
+          expectedPeriod
+        ) {
+          throw new Error('Cambió el mes. Abre nuevamente el editor.');
+        }
+        return window.PersonalPlanningDomain.save(next, categorias, sumar);
+      });
     }
 
     actualizarLimiteCategoria(categoria, monto) {

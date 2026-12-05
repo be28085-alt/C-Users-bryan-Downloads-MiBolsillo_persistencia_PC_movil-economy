@@ -31,14 +31,17 @@ function isolatedDatabase(filename) {
 }
 
 /** Plan por defecto; una ejecución explícita conserva snapshot verificado antes de DDL. */
-function run({ filename, apply = false }) {
+function run({ filename, apply = false, emailCodes = false }) {
+  const { planEmailCodes, applyEmailCodes } = require('./persistence/email-code-schema.cjs');
+  const plan = emailCodes ? planEmailCodes : planMigrations;
+  const applyPlan = emailCodes ? applyEmailCodes : applyMigrations;
   if (!filename || !fs.statSync(filename).isFile()) throw new Error('Indica una copia existente.');
   const target = apply ? isolatedDatabase(filename) : path.resolve(filename);
   const db = new DatabaseSync(target, { readOnly: !apply });
   try {
-    if (!apply) return { mode: 'plan', migrations: planMigrations(db) };
-    if (planMigrations(db).every((migration) => migration.applied)) {
-      return { mode: 'apply-isolated', migrations: planMigrations(db), snapshotCreated: false };
+    if (!apply) return { mode: 'plan', migrations: plan(db) };
+    if (plan(db).every((migration) => migration.applied)) {
+      return { mode: 'apply-isolated', migrations: plan(db), snapshotCreated: false };
     }
     const snapshot = path.join(path.dirname(target), 'schema-before-' + randomUUID() + '.sqlite');
     createPrivateSnapshot(db, snapshot);
@@ -58,7 +61,7 @@ function run({ filename, apply = false }) {
     const checksum = createHash('sha256').update(fs.readFileSync(snapshot)).digest('hex');
     return {
       mode: 'apply-isolated',
-      migrations: applyMigrations(db),
+      migrations: applyPlan(db),
       snapshotCreated: true,
       snapshotFile: path.basename(snapshot),
       snapshotChecksum: checksum,
@@ -71,9 +74,19 @@ function run({ filename, apply = false }) {
 if (require.main === module) {
   try {
     const { values } = parseArgs({
-      options: { db: { type: 'string' }, apply: { type: 'boolean' } },
+      options: {
+        db: { type: 'string' },
+        apply: { type: 'boolean' },
+        'email-codes': { type: 'boolean' },
+      },
     });
-    console.log(JSON.stringify(run({ filename: values.db, apply: values.apply }), null, 2));
+    console.log(
+      JSON.stringify(
+        run({ filename: values.db, apply: values.apply, emailCodes: values['email-codes'] }),
+        null,
+        2,
+      ),
+    );
   } catch {
     console.error(
       'No se aplicó la migración. Usa --db <copia-existente> para planificar; --apply solo admite bases aisladas bajo tmp/. Conserva la copia previa para recuperación.',

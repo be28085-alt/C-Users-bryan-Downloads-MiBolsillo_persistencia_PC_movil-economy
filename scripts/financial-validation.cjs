@@ -56,6 +56,7 @@ const rootFields = new Set([
   'version',
   'presupuestosVersion',
   'presupuestosPorPeriodo',
+  'planesCategorias',
   'recordatoriosDeudasVistos',
   'businessSchemaVersion',
   'businessLedger',
@@ -220,6 +221,9 @@ function sharedSchemas() {
     'src/utils/dates.js',
     'src/invoicing/money.js',
     'src/domains/business/reportPreferences.js',
+    'src/domains/personal/budgetDomain.js',
+    'src/domains/personal/movementsDomain.js',
+    'src/domains/personal/planningDomain.js',
     'src/domains/business/productionCostDomain.js',
     'src/domains/business/businessSchema.js',
     'src/invoicing/schema.js',
@@ -529,6 +533,16 @@ function validateFinancialState(next, previous = null, { strict = false } = {}) 
     fail('El negocio activo no existe.');
   }
   const shared = sharedSchemas();
+  try {
+    shared.PersonalPlanningDomain.validate(next.planesCategorias);
+    for (const [period, budget] of Object.entries(next.presupuestosPorPeriodo || {})) {
+      if (budget.planCategorias) {
+        shared.PersonalPlanningDomain.validate({ [period]: budget.planCategorias });
+      }
+    }
+  } catch (error) {
+    fail(error.message);
+  }
   try {
     shared.BusinessProductionDomain.validate(next, previous);
   } catch (error) {

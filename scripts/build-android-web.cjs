@@ -4,6 +4,25 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'dist', 'android-web');
 const copied = new Set();
+// Es configuración pública de compilación; nunca se embeben contraseñas ni tokens.
+const apiOrigin = process.env.MIBOLSILLO_ANDROID_API_ORIGIN || '';
+if (!apiOrigin && process.argv.includes('--require-api')) {
+  throw new Error('Falta MIBOLSILLO_ANDROID_API_ORIGIN para preparar una app conectada.');
+}
+if (apiOrigin) {
+  const parsed = new URL(apiOrigin);
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.origin !== apiOrigin ||
+    parsed.username ||
+    parsed.password ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
+  ) {
+    throw new Error('MIBOLSILLO_ANDROID_API_ORIGIN debe ser un origen HTTPS remoto sin rutas.');
+  }
+} else {
+  console.warn('Android sin API remota: solo empaquetado; el acceso no estará operativo.');
+}
 
 /** Resuelve solo recursos locales dentro del paquete; no descarga dependencias remotas. */
 function local(reference, parent) {
@@ -73,3 +92,10 @@ write(
 );
 copy('src/vendor/qrcode.LICENSE.txt');
 console.log('Paquete Android web preparado: ' + path.relative(root, output));
+
+if (apiOrigin) {
+  write(
+    'src/utils/apiEnvironment.js',
+    'window.MiBolsilloApiOrigin = ' + JSON.stringify(apiOrigin).replace(/</g, '\\u003c') + ';\n',
+  );
+}

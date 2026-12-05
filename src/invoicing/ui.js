@@ -17,11 +17,11 @@
     ANULADA: 'Anulada mediante nota crédito',
   };
   const money = (v) => window.BusinessNumbers.formatMoney(v ?? '0');
-  const moneyInput = (v) => window.BusinessNumbers.moneyInput(v);
+  const moneyInput = (v) => window.FinanzasMoneyInputs.format(v, 4);
   const unitSymbol = (unit) => window.BusinessProductUnits.get(unit || 'UND').symbol;
   const quantity = (value) => window.BusinessNumbers.formatQuantity(value ?? '0');
   const field = (label, name, value = '', extra = '') =>
-    `<label>${E(label)}<input name="${name}" value="${E(value)}" ${extra}></label>`;
+    `<label>${E(label)}<input name="${name}" value="${E(['quantity', 'discountPercent'].includes(name) ? window.FinanzasMoneyInputs.formatQuantity(value) : value)}" ${['unitPrice', 'amount', 'min', 'max'].includes(name) ? `data-money-scale="${name === 'unitPrice' ? 4 : 2}"` : ['quantity', 'discountPercent'].includes(name) ? `data-number-scale="${name === 'quantity' ? 4 : 2}"` : ''} ${extra}></label>`;
   const option = (value, label, selected) =>
     `<option value="${E(value)}" ${value === selected ? 'selected' : ''}>${E(label)}</option>`;
   let dialog,
@@ -91,7 +91,7 @@
       }
       try {
         const scale = input.name === 'unitPrice' ? 4 : 2;
-        input.value = window.BusinessNumbers.moneyInput(
+        input.value = window.FinanzasMoneyInputs.format(
           window.BusinessNumbers.parseMoneyInput(input.value, { scale }),
           scale,
         );
@@ -219,7 +219,7 @@
     const productId = l.productId || first?.id;
     const selectedProduct = products.find((p) => p.id === productId);
     const taxValue = `${l.taxKind || 'IVA'}:${l.taxRate !== undefined ? Number(l.taxRate) : 19}`;
-    return `<div class="inv-line">${adjustment ? field('Descripción del ajuste', 'description', l.description || 'Ajuste comercial', 'required maxlength="200"') : `<label>Producto<select name="productId" required>${products.map((p) => option(p.id, `${p.nombre} · stock ${p.stock}`, productId)).join('')}</select></label>`}${field('Cantidad (' + unitSymbol(l.unit || selectedProduct?.unidadMedida) + ')', 'quantity', window.BusinessNumbers.quantityInput(l.quantity || '1'), 'required inputmode="decimal"')}${field('Precio COP / ' + unitSymbol(l.unit || selectedProduct?.unidadMedida), 'unitPrice', moneyInput(adjustment ? (l.unitPrice ?? '0') : (selectedProduct?.precioVenta ?? '0')), `required inputmode="decimal" ${adjustment ? '' : 'readonly'}`)}${field('Descuento %', 'discountPercent', l.discountPercent ?? '', 'inputmode="decimal"')}<label>Impuesto<select name="tax">${[
+    return `<div class="inv-line">${adjustment ? field('Descripción del ajuste', 'description', l.description || 'Ajuste comercial', 'required maxlength="200"') : `<label>Producto<select name="productId" required>${products.map((p) => option(p.id, `${p.nombre} · stock ${p.stock}`, productId)).join('')}</select></label>`}${field('Cantidad (' + unitSymbol(l.unit || selectedProduct?.unidadMedida) + ')', 'quantity', l.quantity || '1', 'required inputmode="decimal"')}${field('Precio COP / ' + unitSymbol(l.unit || selectedProduct?.unidadMedida), 'unitPrice', moneyInput(adjustment ? (l.unitPrice ?? '0') : (selectedProduct?.precioVenta ?? '0')), `required inputmode="decimal" ${adjustment ? '' : 'readonly'}`)}${field('Descuento %', 'discountPercent', l.discountPercent ?? '', 'inputmode="decimal"')}<label>Impuesto<select name="tax">${[
       ['IVA:19', 'IVA 19%'],
       ['IVA:5', 'IVA 5%'],
       ['IVA:0', 'IVA 0%'],
@@ -282,7 +282,7 @@
       return {
         productId: value('productId') || null,
         description: value('description'),
-        quantity: window.BusinessNumbers.parseQuantityInput(value('quantity')),
+        quantity: window.FinanzasMoneyInputs.parseNumber(value('quantity')),
         unitPrice:
           draft.kind === 'INVOICE'
             ? String(
@@ -290,10 +290,9 @@
                   0,
               )
             : window.BusinessNumbers.parseMoneyInput(value('unitPrice')),
-        discountPercent: window.BusinessNumbers.parseQuantityInput(
-          value('discountPercent') || '0',
-          { scale: 2 },
-        ),
+        discountPercent: window.FinanzasMoneyInputs.parseNumber(value('discountPercent') || '0', {
+          scale: 2,
+        }),
         taxKind,
         taxRate,
       };

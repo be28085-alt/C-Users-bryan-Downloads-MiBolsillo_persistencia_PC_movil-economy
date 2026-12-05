@@ -135,6 +135,8 @@ El reintento incierto conserva clave, revisión y contenido. No se rebasa autom�
 - **Transporte:** `FinanzasStorage` mantiene sobre/revisión esperada y pendientes; `SQLiteBackend` mantiene la caché de transporte y el comprobante incierto. No son cuentas nuevas ni almacenes independientes.
 - **Publicación:** ambos repositorios y la sincronización llaman al puerto `publicarEstadoConfirmado`. `guardarEstado()` y restauración JSON heredada todavía conservan publicación directa: no se afirma centralización absoluta de rutas históricas.
 - **Cambios externos:** `FinanzasStorage.subscribe(listener)` entrega copias de eventos `state` o `persistence` y devuelve cancelación. El adaptador ya no modifica directamente `window.Finanzas` ni el store opcional. La fachada decide cómo normalizar/publicar y mantiene el espejo compatible.
+- **Orden de lecturas:** `SQLiteBackend` descarta GET superados por una consulta posterior o por un intento de PATCH. Las generaciones locales incluyen éxito y fallo de escritura; las revisiones remotas son opacas y no se ordenan por UUID ni reloj. Una lectura atrasada devuelve la caché actual sin hacerla retroceder. Sesión y autorización siguen rechazándose aunque la lectura haya sido superada.
+- **Precondiciones de formularios:** el editor personal conserva una copia JSON del movimiento al abrirlo y la fachada la compara con el candidato refrescado bajo el bloqueo. Presupuesto y Mi plan conservan la clave del mes abierto y la comprueban dentro de la misma unidad de trabajo. Un conflicto conserva el formulario; las opciones nuevas de la fachada son optativas para mantener compatibles los consumidores anteriores. El editor de movimientos usa la identidad de intento compartida de `FinanzasForms`, sin guardar borradores en disco.
 - **Fallos del consumidor:** un observador de estado que rechaza una revisión restaura la referencia anterior y bloquea la escritura obsoleta hasta reintentar; un error del observador de status no convierte un COMMIT confirmado en fallo.
 - **Sesión:** cookie HttpOnly y validación del servidor; identidad y CSRF del bootstrap solo en memoria. Canales entre pestañas separados por cuenta. No hay sincronización entre equipos.
 - **Formularios:** borradores solo en memoria, 15 minutos y misma cuenta; se descartan al cerrar/recargar. No se trasladaron a localStorage.
@@ -203,3 +205,18 @@ Los módulos se cargan en el mismo orden en ambas entradas: dinero antes del val
 `businessWorkspaceScreens` presenta una sección independiente `trash`. PC la abre como última entrada `negocio-papelera`; móvil como panel `papelera`, con acceso al final de sus opciones. Ambas interfaces comparten búsqueda, filtro por tipo, formularios y confirmación de persistencia. No se añade un almacén ni tablas SQL. El alcance se limita a Mi Negocio; los registros financieros históricos conservan sus procedimientos de anulación/reversión.
 
 Pruebas específicas: `tests/business-trash.test.cjs` y `tests/business-trash.browser.cjs`, con datos ficticios y SQLite temporal.
+
+
+## Plan personal recurrente y consultas temporales
+
+`PersonalPlanningDomain` valida planes efectivos por mes, fija sus copias mensuales y aplica intervalos de consulta sin DOM, transporte ni almacenamiento. La fachada agrega `guardarPlanCategorias` dentro de PersonalRepository y conserva la confirmación antes de publicar. El servidor reutiliza el mismo validador para planes y copias mensuales. Los campos son opcionales; los agregados anteriores mantienen sus reglas mientras no configuren el plan nuevo.
+
+`PersonalPlanner` comparte el editor de Mi plan, los selectores temporales y la exportación consultada en PC/móvil. Sus filtros y borradores viven solo en memoria; no son otro almacén financiero. Movimientos e informes consultan esos intervalos, sin cambiar los cálculos mensuales de Mi plan o los de Mi Negocio. El formulario principal limpia importe/concepto solo tras una escritura confirmada y elimina filtros que ocultaban el registro recién creado.
+
+## API Android conectada
+
+El paquete puede configurar un origen HTTPS remoto mediante apiEnvironment/apiClient, cargados antes del acceso en ambas entradas. Se reutilizan la sesión HttpOnly, CSRF y los repositorios existentes. El acceso CORS exacto desde https://localhost es optativo y exige producción segura. No existe SQLite nativo ni edición offline. El arranque remoto obtiene /api/config antes de inicializar el estado. Ver ANDROID.md para aceptación y límites.
+
+## Registro verificado y recuperación
+
+La composición puede habilitar correo transaccional. Los códigos HMAC se verifican antes del hash de contraseña y se revalidan/consumen en la misma transacción que crea cuenta o cambia credencial. Recuperar revoca sesiones sin cambiar finanzas ni iniciar sesión automáticamente. La interfaz común usa la misma API. El esquema se aplica explícitamente fuera del servidor. Ver `VERIFICACION_CORREO.md`.

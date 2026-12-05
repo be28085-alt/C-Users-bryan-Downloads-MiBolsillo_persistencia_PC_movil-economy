@@ -6,11 +6,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { createServer, serverIdentity } = require('./serve-sqlite.cjs');
+const { loadLocalEmail } = require('./local-email-config.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const LOCAL_PROBE_TIMEOUT_MS = 1500;
 const MAX_PROBE_RESPONSE_CHARACTERS = 8192;
 const MAX_LOCAL_PORT = 65535;
+function portConflict(port) {
+  const error = new Error(
+    `El puerto ${port} está ocupado por otro servicio o por otra base. No se abrió un almacenamiento alternativo.`,
+  );
+  error.code = 'LOCAL_PORT_CONFLICT';
+  return error;
+}
 
 /**
  * @param {number} port Puerto loopback a comprobar; cero omite la búsqueda.
@@ -55,11 +63,7 @@ async function findExisting(port, identity) {
           ) {
             return resolve(true);
           }
-          reject(
-            new Error(
-              `El puerto ${port} está ocupado por otro servicio o por otra base. No se abrió un almacenamiento alternativo.`,
-            ),
-          );
+          reject(portConflict(port));
         });
       },
     );
@@ -80,6 +84,7 @@ async function startDesktop({
   root = ROOT,
   dbPath = path.join(root, 'database', 'mibolsillo.sqlite'),
   port = 5500,
+  allowPortFallback = false,
 } = {}) {
   root = path.resolve(root);
   dbPath = path.resolve(dbPath);
@@ -106,8 +111,19 @@ async function startDesktop({
       /* La instancia compartida pertenece a otro proceso. */
     },
   });
-  if (await findExisting(port, identity)) return attached();
-  const server = createServer({ root, dbPath, host: '127.0.0.1' });
+  try {
+    if (await findExisting(port, identity)) return attached();
+  } catch (error) {
+    if (!allowPortFallback || error.code !== 'LOCAL_PORT_CONFLICT') throw error;
+    // Cambia solo el puerto de escucha: instalación, base y autenticación son las mismas.
+    return startDesktop({ root, dbPath, port: 0 });
+  }
+  const server = createServer({
+    root,
+    dbPath,
+    host: '127.0.0.1',
+    email: loadLocalEmail({ root, dbPath }),
+  });
   try {
     await new Promise((resolve, reject) => {
       const failed = (error) => {
@@ -123,7 +139,14 @@ async function startDesktop({
     });
   } catch (error) {
     server.sqlite.store.close();
-    if (error.code === 'EADDRINUSE' && (await findExisting(port, identity))) return attached();
+    if (error.code === 'EADDRINUSE') {
+      try {
+        if (await findExisting(port, identity)) return attached();
+      } catch (conflict) {
+        if (!allowPortFallback || conflict.code !== 'LOCAL_PORT_CONFLICT') throw conflict;
+      }
+      if (allowPortFallback) return startDesktop({ root, dbPath, port: 0 });
+    }
     throw error;
   }
   let closed = false;
@@ -162,6 +185,7 @@ if (require.main === module) {
       root: process.env.MIBOLSILLO_PROJECT_ROOT || ROOT,
       ...(process.env.MIBOLSILLO_DB_PATH ? { dbPath: process.env.MIBOLSILLO_DB_PATH } : {}),
       port: Number(process.env.MIBOLSILLO_PORT ?? 5500),
+      allowPortFallback: process.env.MIBOLSILLO_PORT === undefined,
     });
     if (closing) return service.close();
     process.stdout.write(

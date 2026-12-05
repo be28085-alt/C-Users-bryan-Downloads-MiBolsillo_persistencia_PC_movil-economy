@@ -39,3 +39,41 @@ test('el paquete Android conserva el código activo de PC/móvil y funciona sin 
   assert.equal(config.server.androidScheme, 'https');
   assert.equal(config.server.url, undefined, 'la app debe cargar los archivos incluidos');
 });
+
+test('el entorno remoto se genera sin modificar fuentes y rechaza URL insegura antes de empaquetar', () => {
+  const vm = require('node:vm');
+  const sourcePath = path.join(root, 'src/utils/apiEnvironment.js');
+  const original = fs.readFileSync(sourcePath);
+  const origin = 'https://api.example.test';
+  execFileSync(process.execPath, ['scripts/build-android-web.cjs', '--require-api'], {
+    cwd: root,
+    env: { ...process.env, MIBOLSILLO_ANDROID_API_ORIGIN: origin },
+  });
+  const generated = path.join(root, 'dist/android-web/src/utils/apiEnvironment.js');
+  const context = { window: {} };
+  vm.runInNewContext(fs.readFileSync(generated, 'utf8'), context);
+  assert.equal(context.window.MiBolsilloApiOrigin, origin);
+  assert.deepEqual(fs.readFileSync(sourcePath), original);
+  const output = fs.readFileSync(generated);
+  for (const invalid of [
+    '',
+    'http://api.example.test',
+    'https://localhost',
+    'https://api.example.test/api',
+    'https://user:secret@api.example.test',
+  ]) {
+    assert.throws(() =>
+      execFileSync(process.execPath, ['scripts/build-android-web.cjs', '--require-api'], {
+        cwd: root,
+        env: { ...process.env, MIBOLSILLO_ANDROID_API_ORIGIN: invalid },
+        stdio: 'pipe',
+      }),
+    );
+    assert.deepEqual(fs.readFileSync(generated), output);
+  }
+  // Dejar el paquete general listo para otros fixtures, sin API ficticia embebida.
+  execFileSync(process.execPath, ['scripts/build-android-web.cjs'], {
+    cwd: root,
+    env: { ...process.env, MIBOLSILLO_ANDROID_API_ORIGIN: '' },
+  });
+});

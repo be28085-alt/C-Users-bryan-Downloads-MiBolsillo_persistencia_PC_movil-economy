@@ -73,7 +73,7 @@
     },
 
     /**
-     * Calcula el consumo y balance para cada categoría con límite presupuestal.
+     * Calcula el consumo por categoría, incluso sin límite asignado en el plan.
      * @param {Object} limitesCategorias - Diccionario { [categoria]: limite }.
      * @param {Array} movimientosMes - Movimientos del mes.
      * @returns {Array<{categoria: string, limite: number, gastado: number, restante: number, porcentaje: number}>}
@@ -89,7 +89,8 @@
         }
       });
 
-      const categorias = Object.keys(limites);
+      // Un egreso confirmado no desaparece del desglose al retirar su categoría del plan.
+      const categorias = [...new Set([...Object.keys(limites), ...Object.keys(gastosPorCat)])];
       return categorias.map((cat) => {
         const limite = Number(limites[cat]) || 0;
         const gastado = window.FinanzasDecimal.sum(gastosPorCat[cat] || []);

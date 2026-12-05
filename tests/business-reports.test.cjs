@@ -160,8 +160,8 @@ test('sumas decimales, costo histórico y redondeo de costos conservan centavos'
   assert.equal(m.totals.cogs, '0.03');
   assert.equal(m.totals.netProfit, '0.27');
   assert.equal(m.totals.ticket, '0.15');
-  assert.equal(c.BusinessReportsView.money('1234567.89'), '1.234.567.89 COP');
-  assert.equal(c.BusinessReportsView.money('-0.10'), '-0.10 COP');
+  assert.equal(c.BusinessReportsView.money('1234567.89'), '1.234.567,89 COP');
+  assert.equal(c.BusinessReportsView.money('-0.10'), '-0,10 COP');
 });
 test('CSV y vista imprimible corresponden al filtro, escapan texto y protegen fórmulas', () => {
   const c = context(),

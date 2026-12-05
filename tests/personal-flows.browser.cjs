@@ -75,6 +75,44 @@ async function data(context, origin) {
       content:
         '*{animation:none!important;transition:none!important;scroll-behavior:auto!important}',
     });
+    if (!mobile) {
+      for (const view of ['inicio', 'movimientos', 'registrar', 'plan', 'perfil', 'inicio']) {
+        await app.evaluate((value) => pcApp.switchView(value), view);
+        const buttons = await app.evaluate(() =>
+          [...document.querySelectorAll('#navPersonal .nav-item-btn')].map((b) => ({
+            view: b.dataset.view,
+            active: b.classList.contains('active'),
+            aria: b.getAttribute('aria-current'),
+            background: getComputedStyle(b).backgroundColor,
+            action: b.classList.contains('app-add-action'),
+          })),
+        );
+        assert.equal(buttons.filter((b) => b.active).length, 1);
+        for (const button of buttons) {
+          assert.equal(button.active, button.view === view);
+          assert.equal(button.aria, button.active ? 'page' : null);
+          assert.equal(button.action, false);
+          if (!button.active) assert.equal(button.background, 'rgba(0, 0, 0, 0)', button.view);
+        }
+        if (mode === 'compact') {
+          await app.waitForFunction(
+            (v) =>
+              document
+                .querySelector('#responsiveMenu [data-responsive-view="' + v + '"]')
+                ?.classList.contains('active'),
+            view,
+          );
+          assert.equal(
+            await app
+              .locator('#responsiveBottomNav button:not(.active) > span:first-child')
+              .evaluateAll((elements) =>
+                elements.every((el) => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)'),
+              ),
+            true,
+          );
+        }
+      }
+    }
     let fail = false,
       intercepted = 0;
     await page.route('**/api/storage', (route) => {
@@ -121,7 +159,16 @@ async function data(context, origin) {
         modal + ' stays open on failed save',
       );
       for (const [id, value] of Object.entries(fields)) {
-        assert.equal(await app.locator('#' + id).inputValue(), String(value));
+        const expected = await app
+          .locator('#' + id)
+          .evaluate(
+            (input, value) =>
+              input.hasAttribute('data-money-scale')
+                ? window.FinanzasMoneyInputs.format(value)
+                : String(value),
+            value,
+          );
+        assert.equal(await app.locator('#' + id).inputValue(), expected);
       }
       assert.deepEqual(await data(context, origin), before, modal + ' did not alter disk');
       assert.deepEqual(
@@ -136,7 +183,9 @@ async function data(context, origin) {
         false,
         'no success message for an uncommitted write',
       );
-      if (!mobile) assert.equal(notices.length, alertCount + 1);
+      assert.equal(notices.length, alertCount, 'el error se muestra dentro del formulario');
+      assert.equal(await app.locator(modal + ' [data-form-feedback]').isVisible(), true);
+      assert.ok((await app.locator(modal + ' [data-form-feedback]').textContent()).trim());
       if (modal.includes('NuevaDeuda')) {
         await page.screenshot({
           path: path.join(output, mode + '-failed-save.png'),
@@ -202,7 +251,7 @@ async function data(context, origin) {
       await app
         .locator(mobile ? '#mobInputPresupuestoMonto' : '#inputPresupuestoGlobal')
         .inputValue(),
-      '100000',
+      '100.000',
     );
     await open(mobile ? 'closeModalConfigPresupuesto' : 'closeModalAjustarPresupuesto');
     let metaId, deudaId;

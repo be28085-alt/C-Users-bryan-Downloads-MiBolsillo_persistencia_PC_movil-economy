@@ -205,6 +205,14 @@ Para probar el flujo sin tocar operaciones reales, utiliza otra cuenta de prueba
 5. Revisa el desglose automático. En precio elige ganancia sobre costo, margen sobre venta o precio manual. Un margen de 100 % no es válido. Si el precio queda bajo costo se muestra un aviso.
 6. Guarda. **Costos y precios** compara el costo al guardar la receta con la estimación actual. El costo cambia al cambiar materias primas, pero el precio definitivo solo cambia con **Aplicar precio sugerido** y su confirmación. Si los costos cambian mientras está abierta la confirmación, vuelve a abrirla para revisarlos.
 
+### Receta y Costos y precios
+
+- **Receta** reúne composición, cantidad base y acciones para editar, duplicar, archivar, producir o crear una orden. Abre **Ver composición** para consultar sus componentes y **Ver detalle** para el desglose completo.
+- **Costos y precios** muestra costo estimado por unidad, precio vigente, precio sugerido, ganancia estimada y margen. **Ver costos y comparación** despliega el total de la base, materiales, mano de obra, adicionales y variaciones. El CSV incluye el desglose aunque esté plegado.
+- **Configurar precio** permite cambiar la modalidad y el porcentaje o precio manual, con vista previa. Guardar esta configuración conserva el precio vigente y el costo de referencia del último guardado de la receta. Para actualizar el precio del producto usa **Aplicar precio sugerido** y confirma.
+- Un porcentaje de 0 % propone vender al costo, sin ganancia. Un precio sugerido inferior al costo muestra una advertencia. Estas cifras son estimaciones; los lotes y ventas conservan sus valores históricos.
+- PC y móvil usan las mismas recetas y cálculos. En móvil los registros se presentan como tarjetas con detalles desplegables.
+
 ### Órdenes y consumos reales
 
 Desde una receta pulsa **Crear orden** o usa **Historial de producción → Orden de producción**. Guarda como Borrador, Pendiente o En producción. Estas etapas todavía no consumen inventario ni registran pagos.
@@ -249,3 +257,57 @@ El servidor SQLite confirma cada archivo, restauración o borrado antes del mens
 
 
 La vista de Receta, Costos y precios y Órdenes e historial muestra el contenido sin el bloque superior de filtros de producto, receta, trabajador y fechas. Se conservan la búsqueda de las tablas, las acciones y la exportación.
+
+
+## Selección del menú y comprobación de movimientos
+
+Los botones del menú se resaltan únicamente al seleccionar su sección, incluido **Registrar movimiento**. El color de los botones que abren formularios se conserva como acción, sin aplicarlo automáticamente a la navegación.
+
+El historial de movimientos utiliza el período seleccionado y los filtros de tipo, categoría y búsqueda. Un movimiento registrado con fecha de otro mes se conserva en SQLite y se consulta seleccionando ese mes; no se modifica su fecha ni se duplica para hacerlo visible. El guardado, la recarga y el reinicio de sesión/servidor se verifican con bases temporales en PC, vista compacta y móvil.
+
+Si el lanzador indica que el puerto 5500 está ocupado, **Reintentar inicio** vuelve a comprobarlo. El inicio predeterminado puede abrir otro puerto libre manteniendo la misma base SQLite. Un puerto configurado expresamente permanece fijo. Ningún otro servicio se cierra automáticamente.
+
+
+## Categorías y valores habituales del plan personal
+
+En **Mi plan → Editar categorías y valores mensuales** puedes cambiar nombres y límites, añadir categorías y retirar propuestas. El límite es un importe previsto, no un gasto real. El movimiento se registra desde Registrar movimiento; solo después de confirmarse en SQLite se vacían importe y concepto, se limpia el filtro anterior del historial y se muestra el mes de la fecha registrada. Si falla el guardado, conserva los valores para reintentar.
+
+Al guardar el plan, la opción **Usar la suma de categorías como presupuesto mensual** asigna ese total. Si la desmarcas, conserva el presupuesto global del mes para configurarlo por separado. Los límites se reutilizan en meses posteriores; el consumo de cada mes incluye únicamente sus movimientos reales y comienza en cero sin borrar el mes anterior. Cada mes nuevo visitado o usado en un registro fija una copia del plan aplicable. Cambiar un mes no reescribe los planes ya fijados de otros meses.
+
+Quitar una categoría la retira del selector de nuevos gastos; las operaciones anteriores se conservan y aparecen en informes y consultas históricas. Debe quedar al menos una categoría. Los nombres no pueden repetirse y los importes usan hasta dos decimales.
+
+## Consultar por mes, semana o fechas
+
+**Movimientos** e **Informes** incorporan Mostrar: mes seleccionado arriba, otro mes, semana ISO (lunes a domingo), intervalo inclusivo Desde/Hasta y todo el historial. Selecciona el modo, completa sus campos y pulsa **Aplicar filtro**. La consulta cambia los registros y totales mostrados, sin modificar movimientos ni duplicar gastos. El presupuesto sigue siendo mensual; un intervalo no lo convierte en presupuesto semanal.
+
+**Exportar consulta CSV** descarga los movimientos del intervalo seleccionado. El informe se calcula a partir de los gastos confirmados: los valores habituales del plan no se cargan automáticamente como gastos ni se suman dos veces. Las fechas se interpretan como fechas de negocio, sin desplazar registros por zona horaria.
+
+Para activar el nuevo modelo de planes en la aplicación SQLite, reinicia su servidor y recarga MiBolsillo. No es necesario importar datos ficticios ni ejecutar migraciones SQL.
+
+## Escribir números en PC y móvil
+
+Los campos numéricos se organizan mientras escribes: `5000` se muestra como `5.000`, sin añadir `,00`. Pulsa coma para introducir una fracción real, como `5.000,25`. Puedes seleccionar, borrar, corregir en medio del valor o pegar un número localizado.
+
+El formato se aplica a movimientos, presupuesto y Mi plan, metas, aportes, deudas, abonos, saldo inicial y formularios numéricos de Mi Negocio, fabricación y facturación, incluidas cantidades, existencias y porcentajes. Las cantidades y los costos y precios empresariales conservan hasta cuatro decimales. Documentos, teléfonos, códigos y fechas mantienen su escritura propia porque identifican registros o fechas, no magnitudes. Guardar sigue requiriendo la confirmación del almacenamiento; el formato no crea movimientos ni cambia el valor por añadir separadores.
+
+## Primeros pasos, formularios y guardado
+
+Si aún no tienes movimientos, metas ni deudas personales, Inicio ofrece una guía para revisar el saldo inicial, registrar un movimiento y definir el presupuesto. Puedes ocultarla durante la sesión. Abrir un formulario no registra ninguna operación. El botón central móvil ofrece ingreso, gasto, creación de meta y deuda; cada acción abre su formulario correspondiente.
+
+El **saldo acumulado** incluye todos los períodos; los ingresos y gastos del inicio corresponden al mes seleccionado. Cambiar el mes no convierte el saldo acumulado en un saldo de cierre mensual.
+
+Si editas el mismo movimiento desde dos pestañas, la segunda edición se rechaza cuando otra pestaña ya cambió el registro. El formulario conserva lo escrito para que puedas revisarlo; cierra y vuelve a abrir el editor para trabajar con los datos actuales. Una edición con respuesta de guardado perdida se reintenta desde el mismo formulario, sin volver a registrar la operación.
+
+El presupuesto muestra el mes con el que se abrió. Si otra pestaña cambia el mes seleccionado, Guardar rechaza el intento y conserva el importe, sin modificar el presupuesto de otro mes. Vuelve al mes deseado y abre nuevamente el formulario. La misma comprobación protege el editor de categorías de Mi plan. El mes seleccionado puede seguir sincronizándose entre pestañas; esta protección evita que cambie el destino de un formulario abierto.
+
+Los errores aparecen dentro del formulario y, cuando se identifica un campo, junto a él. Corrige el valor y vuelve a guardar. Los nombres, metas y categorías admiten números, como «Viaje 2027». Mientras se confirma la escritura, el botón indica **Guardando…** y no permite repetir el envío ni cerrar el formulario. Si falla, conserva el contenido y ofrece recuperación; si la respuesta es incierta, reintenta la misma operación sin modificarla ni duplicarla. **Datos guardados** refleja el estado confirmado por el almacenamiento; en modo SQLite la confirmación proviene del servidor. Las versiones que usan almacenamiento del navegador conservan ese modo.
+
+Los diálogos personales se recorren con Tab y Mayús+Tab; Escape, Cerrar o tocar el fondo fuera de la ventana los descartan y devuelven el foco al acceso original cuando está disponible. El cierre exterior también funciona en Mi Negocio y facturación; si estabas creando un producto o proveedor dentro de una compra, vuelve a esa compra conservando sus campos. Un gesto que empieza dentro de un campo y termina fuera no cierra la ventana. El cierre voluntario descarta el formulario sin guardar y queda bloqueado mientras haya una operación pendiente o incierta. Al volver a abrir un movimiento, la fecha vacía se propone nuevamente como hoy.
+
+Durante una espera aparece un indicador animado con «Procesando, espera un momento…». Se muestra después de una breve demora para evitar parpadeos en acciones rápidas y desaparece al terminar, tanto si la operación se confirma como si devuelve un error. El indicador no sustituye la confirmación del guardado. Respeta la preferencia del dispositivo para reducir animaciones.
+
+## Registro y recuperación por correo
+
+Si el servicio tiene habilitada la verificación, escribe tu nombre, correo personal y contraseña; pulsa **Enviar código de verificación**. Revisa el correo y spam, escribe el código de seis dígitos y pulsa **Verificar y crear cuenta**. Caduca en 10 minutos; puedes pedir otro tras un minuto. Nunca compartas el código ni tu contraseña de Gmail.
+
+Para recuperar acceso, pulsa **Recuperar contraseña** desde Iniciar sesión o Crear cuenta, escribe el correo de la cuenta y solicita el código. Introduce el código y una nueva contraseña dos veces; después inicia sesión de nuevo. Puedes mostrar u ocultar las contraseñas al escribir. El correo queda fijo durante la verificación; **Cambiar correo** permite corregirlo y solicitar un código nuevo. **Reenviar código** muestra el tiempo restante de espera y no permite repetir el envío antes de un minuto. Se cierran las sesiones anteriores y se conservan tus movimientos y negocios. El servicio debe tener configurado el envío: no todos los entornos locales lo tienen activo. Si no está habilitado, el formulario lo explica y no simula un envío exitoso.

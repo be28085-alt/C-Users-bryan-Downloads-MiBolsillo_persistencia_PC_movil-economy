@@ -88,7 +88,7 @@ const server = http.createServer((req, res) => {
       await page.locator('[data-business-section="sales"] .bm-toolbar [data-kind="sale"]').click();
       assert.equal(await page.locator('[name="name"]').inputValue(), 'Cliente automático');
       assert.equal(await page.locator('[name="email"]').inputValue(), 'auto@example.co');
-      assert.equal(await page.locator('[name="unitPrice"]').inputValue(), '10.000.00');
+      assert.equal(await page.locator('[name="unitPrice"]').inputValue(), '10.000');
       assert.match(
         await page.locator('[name="quantity"]').locator('..').innerText(),
         /Cantidad \(kg\)/,
@@ -138,8 +138,8 @@ const server = http.createServer((req, res) => {
       const pdfText = fs
         .readFileSync(path.join(output, 'invoice-simulation.pdf'))
         .toString('latin1');
-      assert.match(pdfText, /22\.610\.00/);
-      assert.match(pdfText, /10\.000\.00/);
+      assert.match(pdfText, /\(22\.610\) Tj/);
+      assert.match(pdfText, /\(10\.000\) Tj/);
       assert.match(pdfText, /2 kg/);
       if (width === 1440) {
         const longPdf = await page.evaluate(() => {

@@ -10,6 +10,7 @@
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
   const money = (v) => window.BusinessNumbers.formatMoney(v ?? 0);
+  const moneyInput = (v) => window.FinanzasMoneyInputs.format(v, 4);
   const button = (label, action, attrs = '', primary = false) =>
     `<button type="button" data-bm="${action}" ${attrs} class="${primary ? 'bm-primary' : ''}">${label}</button>`;
   const action = (label, name, collection, id, kind = '') =>
@@ -46,10 +47,10 @@
       name,
       defaultZero
         ? ''
-        : moneyFields.has(name) && value !== ''
-          ? window.BusinessNumbers.moneyInput(value)
-          : value,
-      `inputmode="decimal" data-bm-number="${moneyFields.has(name) ? 'money' : 'quantity'}" ${defaultZero ? 'data-default-number="0"' : ''} ${moneyFields.has(name) ? 'placeholder="0.000.00"' : ''} ${name === 'precioUnitario' ? 'readonly aria-label="Precio del producto"' : ''} ${required && !defaultZero ? 'required' : ''}`,
+        : moneyFields.has(name)
+          ? moneyInput(value)
+          : window.FinanzasMoneyInputs.formatQuantity(value),
+      `inputmode="decimal" data-bm-number="${moneyFields.has(name) ? 'money' : 'quantity'}" ${/descuento|porcentaje/i.test(name) ? 'data-number-scale="2"' : ''} ${defaultZero ? 'data-default-number="0"' : ''} ${name === 'precioUnitario' ? 'readonly aria-label="Precio del producto"' : ''} ${required && !defaultZero ? 'required' : ''}`,
     );
   };
   const isActive = (r) => !['ARCHIVADO', 'ANULADA', 'INACTIVO'].includes(r.estado);
@@ -96,6 +97,7 @@
     sale: 'ventas',
     purchase: 'compras',
     formula: 'formulas',
+    recipePricing: 'formulas',
     order: 'ordenesProduccion',
     production: 'producciones',
     business: 'negocios',
@@ -382,7 +384,7 @@
     dialog.addEventListener('focusout', (event) => {
       if (event.target.matches('[data-bm-number="money"]') && event.target.value.trim()) {
         try {
-          event.target.value = window.BusinessNumbers.moneyInput(
+          event.target.value = moneyInput(
             window.BusinessNumbers.parseMoneyInput(event.target.value),
           );
         } catch {
@@ -415,7 +417,7 @@
       if (event.target.matches('[data-bm-product]')) {
         const p = window.Finanzas.getProductoById(event.target.value);
         const row = event.target.closest('.bm-line');
-        row.querySelector('[name="precioUnitario"]').value = window.BusinessNumbers.moneyInput(
+        row.querySelector('[name="precioUnitario"]').value = moneyInput(
           p?.[formContext.kind === 'purchase' ? 'costoUnitario' : 'precioVenta'] || 0,
         );
         updateLineUnit(row);
@@ -602,6 +604,7 @@
     if (
       [
         'formula',
+        'recipePricing',
         'production',
         'order',
         'finalizeOrder',
@@ -796,6 +799,7 @@
       payment: 'Registrar pago',
       payroll: 'Pago a empleado',
       formula: 'Receta',
+      recipePricing: 'Configurar precio sugerido',
       production: 'Fabricar lote',
       order: 'Orden de producción',
       finalizeOrder: 'Finalizar fabricación',
@@ -863,7 +867,7 @@
       }
       input.value = record.id;
       const price = input.closest('.bm-line').querySelector('[name="precioUnitario"]');
-      if (!price.value) price.value = window.BusinessNumbers.moneyInput(record.costoUnitario || 0);
+      if (!price.value) price.value = moneyInput(record.costoUnitario || 0);
     }
     dialogBody.querySelectorAll('.bm-line').forEach(updateLineUnit);
     preview();
@@ -880,13 +884,13 @@
         [...row.querySelectorAll('input,select')].map((e) => [e.name, e.value]),
       );
       const quantity = ingredient ? 'cantidadRequerida' : 'cantidad';
-      values[quantity] = window.BusinessNumbers.parseQuantityInput(values[quantity]);
+      values[quantity] = window.FinanzasMoneyInputs.parseNumber(values[quantity]);
       if (!ingredient) {
         const product = window.Finanzas.getProductoById(values.productoId);
         values.precioUnitario = String(
           product?.[formContext.kind === 'purchase' ? 'costoUnitario' : 'precioVenta'] ?? 0,
         );
-        values.descuentoPorcentaje = window.BusinessNumbers.parseQuantityInput(
+        values.descuentoPorcentaje = window.FinanzasMoneyInputs.parseNumber(
           values.descuentoPorcentaje || '0',
           { scale: 2 },
         );
@@ -963,7 +967,7 @@
             allowEmpty: !input.required,
           });
         } else if (quantityFields.has(input.name)) {
-          data[input.name] = window.BusinessNumbers.parseQuantityInput(value);
+          data[input.name] = window.FinanzasMoneyInputs.parseNumber(value);
         }
       }
       if (ctx.kind === 'product' && data.unidadMedida === '__CUSTOM__') {
@@ -974,7 +978,7 @@
       }
       delete data.unidadPersonalizada;
       if (['sale', 'purchase'].includes(ctx.kind)) data.detalles = lines();
-      if (['formula', 'production', 'order'].includes(ctx.kind)) {
+      if (['formula', 'recipePricing', 'production', 'order'].includes(ctx.kind)) {
         Object.assign(data, window.BusinessProductionUI.collect(dialogBody, ctx.kind, ctx.r));
       }
     } catch (e) {
@@ -1040,6 +1044,7 @@
       stock: 'inventoryMovement',
       payroll: 'payroll',
       formula: 'saveFormula',
+      recipePricing: 'saveRecipePricing',
       production: 'production',
       order: 'saveProductionOrder',
       finalizeOrder: 'finalizeProductionOrder',
@@ -1087,6 +1092,7 @@
         formula: ['products', 'recipes'],
         duplicateFormula: ['products', 'recipes'],
         applyRecipePrice: ['products', 'costs'],
+        recipePricing: ['products', 'costs'],
         order: ['products', 'production-history'],
         finalizeOrder: ['products', 'production-history'],
         cancelOrder: ['products', 'production-history'],
@@ -1099,6 +1105,7 @@
         formula: 'recipes',
         duplicateFormula: 'recipes',
         applyRecipePrice: 'costs',
+        recipePricing: 'costs',
         order: 'production-history',
         finalizeOrder: 'production-history',
         cancelOrder: 'production-history',

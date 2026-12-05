@@ -90,6 +90,10 @@ function securityPolicy(options = {}, host = '127.0.0.1', requireAuth = true) {
       'Producción requiere autenticación, origen HTTPS y escucha en loopback detrás de un proxy autorizado.',
     );
   }
+  const androidAccess = options.androidAccess ?? process.env.MIBOLSILLO_ANDROID_ACCESS === '1';
+  if (typeof androidAccess !== 'boolean' || (androidAccess && (!production || !requireAuth))) {
+    throw new Error('El acceso Android requiere producción, HTTPS y autenticación.');
+  }
   const rates = {
     publicApi: 600,
     authIp: 60,
@@ -107,6 +111,7 @@ function securityPolicy(options = {}, host = '127.0.0.1', requireAuth = true) {
     mode,
     production,
     publicOrigin,
+    androidAccess,
     trustedProxies,
     sessionSeconds: positive(
       options.sessionSeconds,

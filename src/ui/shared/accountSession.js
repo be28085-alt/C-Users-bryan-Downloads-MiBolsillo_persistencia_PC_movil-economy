@@ -28,7 +28,7 @@
    * @returns {Promise<Response>} Respuesta sin consumir ni registrar credenciales.
    */
   function requestSession() {
-    return fetch('/api/auth/session', {
+    return (window.MiBolsilloApi?.fetch || fetch)('/api/auth/session', {
       credentials: 'same-origin',
       cache: 'no-store',
       signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS),
@@ -167,7 +167,7 @@
     logoutButton.disabled = true;
     logoutNotice.hidden = true;
     try {
-      const response = await fetch('/api/auth/logout', {
+      const response = await (window.MiBolsilloApi?.fetch || fetch)('/api/auth/logout', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'X-MiBolsillo-Token': sessionConfig.token },

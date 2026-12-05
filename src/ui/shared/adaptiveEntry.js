@@ -20,6 +20,7 @@
     shell.addEventListener('load', () => {
       if (!opened) return;
       loading = false;
+      shell.removeAttribute('aria-busy');
       if (status) status.hidden = true;
     });
     window.MiBolsilloEntry = Object.freeze({
@@ -29,6 +30,7 @@
         if (!opened) {
           opened = true;
           loading = true;
+          shell.setAttribute('aria-busy', 'true');
           const url = new URL('desktop.html', location.href);
           if (new URLSearchParams(location.search).get('modulo') === 'EMPRESARIAL') {
             url.searchParams.set('modulo', 'EMPRESARIAL');
@@ -40,6 +42,7 @@
       close() {
         opened = false;
         loading = false;
+        shell.removeAttribute('aria-busy');
         shell.hidden = true;
         shell.removeAttribute('src');
         shell.src = 'about:blank';
@@ -104,9 +107,6 @@
   menuLinks.className = 'responsive-menu-links';
   menu.append(menuHead, menuLinks);
   document.body.append(nav, menu);
-  menu.addEventListener('click', (event) => {
-    if (event.target === menu) menu.close();
-  });
 
   let scheduled = false;
   function update() {

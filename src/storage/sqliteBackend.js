@@ -16,6 +16,9 @@
   let cachedRaw = config.initialRaw ?? null;
   let revision = config.initialRevision ?? (cachedRaw ? JSON.parse(cachedRaw).revision : null);
   let initialized = Object.prototype.hasOwnProperty.call(config, 'initialRaw');
+  let latestRead = 0;
+  let writeGeneration = 0;
+  let activeWrites = 0;
   const hasEqualJSONValue = (left, right) => JSON.stringify(left) === JSON.stringify(right);
   /**
    * Acumula operaciones compatibles con storage-patch, sin mutar los sobres.
@@ -98,7 +101,7 @@
     if (body) headers['Content-Type'] = 'application/json';
     let response;
     try {
-      response = await fetch('/api/storage' + query, {
+      response = await (window.MiBolsilloApi?.fetch || fetch)('/api/storage' + query, {
         method,
         headers,
         credentials: 'same-origin',
@@ -141,15 +144,23 @@
    * No basta un HTTP 200: solo esa revisión permite publicar la caché siguiente.
    */
   async function confirmPendingWrite(write) {
-    const result = await request('PATCH', write.body);
-    if (!result || result.revision !== write.body.operationId) {
-      throw failure('persistence', { ambiguous: true });
+    // Invalida lecturas anteriores y las iniciadas durante el PATCH, incluso si falla.
+    writeGeneration++;
+    activeWrites++;
+    try {
+      const result = await request('PATCH', write.body);
+      if (!result || result.revision !== write.body.operationId) {
+        throw failure('persistence', { ambiguous: true });
+      }
+      cachedRaw = write.nextRaw;
+      revision = result.revision;
+      initialized = true;
+      confirmedOperation = write.body.operationId;
+      uncertainWrite = null;
+    } finally {
+      activeWrites--;
+      writeGeneration++;
     }
-    cachedRaw = write.nextRaw;
-    revision = result.revision;
-    initialized = true;
-    confirmedOperation = write.body.operationId;
-    uncertainWrite = null;
   }
   window.MiBolsilloSQLiteBackend = {
     /** @returns {string|null} Último sobre confirmado; no realiza E/S síncrona. */
@@ -163,8 +174,9 @@
     },
     /**
      * @param {{recover?: boolean}} options Solo un reintento explícito permite recuperar PATCH.
-     * @returns {Promise<string|null>} Sobre confirmado o caché sin cambios.
+     * @returns {Promise<string|null>} Sobre confirmado; una lectura superada devuelve la caché actual.
      * @throws {Error} Sesión, conflicto o transporte; no confirma otra intención.
+     * Las revisiones son opacas: el orden se controla localmente, sin comparar UUID ni relojes.
      */
     async refresh({ recover = false } = {}) {
       if (uncertainWrite) {
@@ -173,11 +185,34 @@
         await confirmPendingWrite(uncertainWrite);
         return cachedRaw;
       }
-      const result = await request(
-        'GET',
-        null,
-        revision ? '?revision=' + encodeURIComponent(revision) : '',
-      );
+      const readId = ++latestRead;
+      const generation = writeGeneration;
+      let result;
+      try {
+        result = await request(
+          'GET',
+          null,
+          revision ? '?revision=' + encodeURIComponent(revision) : '',
+        );
+      } catch (error) {
+        // Una lectura superada no debe anunciar un fallo de conexión obsoleto;
+        // sesión y autorización siguen rechazándose para proteger la cuenta.
+        if (
+          (readId !== latestRead || generation !== writeGeneration) &&
+          !['session', 'authorization'].includes(error.code)
+        ) {
+          return cachedRaw;
+        }
+        throw error;
+      }
+      if (
+        readId !== latestRead ||
+        generation !== writeGeneration ||
+        activeWrites ||
+        uncertainWrite
+      ) {
+        return cachedRaw;
+      }
       if (!result.unchanged) {
         cachedRaw = result.raw;
         revision = result.revision;

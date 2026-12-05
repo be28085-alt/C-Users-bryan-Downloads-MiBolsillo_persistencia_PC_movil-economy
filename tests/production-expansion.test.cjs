@@ -285,6 +285,47 @@ for (const page of ['desktop.html', 'mobile.html']) {
     );
     assert.equal(JSON.stringify(a.core.state), prior);
   });
+  test(`${page}: configurar sugerencia conserva referencia, precio vigente e historia`, async () => {
+    const a = await fixture(page);
+    const original = clone(a.core.state);
+    const pricing = { modalidad: 'MARGEN', porcentaje: '25', manual: '0' };
+    const key = randomUUID();
+    const updated = await a.run(
+      'saveRecipePricing',
+      { id: a.recipe.id, revision: a.recipe.revision, precio: pricing },
+      key,
+    );
+    assert.deepEqual(clone(updated.precio), pricing);
+    assert.equal(updated.ultimoCostoEstimado, a.recipe.ultimoCostoEstimado);
+    assert.deepEqual(updated.ingredientes, a.recipe.ingredientes);
+    assert.deepEqual(clone(a.core.state.productos), original.productos);
+    assert.deepEqual(clone(a.core.state.producciones), original.producciones);
+    const confirmed = JSON.stringify(a.core.state);
+    await a.run(
+      'saveRecipePricing',
+      { id: a.recipe.id, revision: a.recipe.revision, precio: pricing },
+      key,
+    );
+    assert.equal(JSON.stringify(a.core.state), confirmed);
+    await assert.rejects(
+      () =>
+        a.run('saveRecipePricing', {
+          id: a.recipe.id,
+          revision: a.recipe.revision,
+          precio: pricing,
+        }),
+      /revisi|modific|cambi/i,
+    );
+    await assert.rejects(
+      () =>
+        a.run('saveRecipePricing', {
+          id: a.recipe.id,
+          precio: { modalidad: 'MARGEN', porcentaje: 100 },
+        }),
+      /margen/i,
+    );
+    assert.equal(JSON.stringify(a.core.state), confirmed);
+  });
   test(`${page}: duplicación, precios y archivo conservan las relaciones de fabricación`, async () => {
     const a = await fixture(page);
     assert.equal(typeof a.context.BusinessCommands.commands.restoreArchived, 'function');

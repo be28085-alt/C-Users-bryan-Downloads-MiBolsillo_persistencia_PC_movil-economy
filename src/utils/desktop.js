@@ -247,8 +247,10 @@ class DesktopApp {
     document.querySelectorAll('.nav-item-btn').forEach((btn) => {
       if (btn.getAttribute('data-view') === viewId) {
         btn.classList.add('active');
+        btn.setAttribute('aria-current', 'page');
       } else {
         btn.classList.remove('active');
+        btn.removeAttribute('aria-current');
       }
     });
 
@@ -306,6 +308,7 @@ class DesktopApp {
   // RENDERIZADO GLOBAL
   // ==========================================================================
   renderAll() {
+    window.PersonalExperience?.render(this, false);
     this.renderUserMeta();
     this.renderKPIs();
     this.renderDashboardAlerts();
@@ -456,7 +459,7 @@ class DesktopApp {
       .slice(0, 5);
     if (recents.length === 0) {
       tbody.innerHTML =
-        '<tr><td colspan="6" style="text-align: center; color: var(--pc-text-muted);">No hay movimientos registrados.</td></tr>';
+        '<tr><td colspan="6" style="text-align: center; color: var(--pc-text-muted);">Aún no hay movimientos en este período. Usa Registrar movimiento para añadir un ingreso o gasto.</td></tr>';
       return;
     }
 
@@ -465,7 +468,7 @@ class DesktopApp {
       const isIncome = m.tipo === 'INGRESO';
       const sign = isIncome ? '+' : '-';
       const colorClass = isIncome ? 'income' : 'expense';
-      const cat = (isIncome ? CATEGORIAS_INGRESO : CATEGORIAS_GASTO).find(
+      const cat = (isIncome ? CATEGORIAS_INGRESO : Finanzas.getCategorias(true).gasto).find(
         (c) => c.id === m.categoria,
       ) || { icon: '🏷️' };
 
@@ -476,7 +479,7 @@ class DesktopApp {
           </td>
           <td>
             <span class="table-category-badge">
-              <span>${cat.icon}</span> ${escapeHTML(m.categoria)}
+              <span>${cat.icon}</span> ${escapeHTML(cat.nombre || m.categoria)}
             </span>
           </td>
           <td>${escapeHTML(m.fecha)}</td>
@@ -533,24 +536,21 @@ class DesktopApp {
     const container = document.getElementById('dashboardCategoryBudgetsList');
     if (!container) return;
 
-    const gastosCat = Finanzas.calcGastosPorCategoria();
     let html = '';
-    const topCats = ['Vivienda', 'Alimentación', 'Transporte', 'Ocio'];
 
-    topCats.forEach((catId) => {
-      const gastado = gastosCat[catId] || 0;
-      const limite = Finanzas.getLimitesCategorias()[catId] ?? 0;
-      const pct = limite > 0 ? Math.min(100, Math.round((gastado / limite) * 100)) : 0;
-      const colorClass = pct > 90 ? 'red' : pct > 75 ? 'yellow' : 'green';
+    Finanzas.getCategoriasPresupuesto().forEach((category) => {
+      const { gastado, limite } = category;
+      const pct = Math.round(category.porcentajeReal);
+      const colorClass = category.excedido || pct > 90 ? 'red' : pct > 75 ? 'yellow' : 'green';
 
       html += `
         <div class="category-budget-item">
           <div class="category-item-meta">
-            <span>${escapeHTML(catId)}</span>
-            <span>${pct}%</span>
+            <span>${escapeHTML(category.nombre)}</span>
+            <span>${limite > 0 ? `${pct}%` : 'Sin asignar'}</span>
           </div>
           <div class="progress-container">
-            <div class="progress-fill ${colorClass}" style="width: ${pct}%;"></div>
+            <div class="progress-fill ${colorClass}" style="width: ${category.porcentaje}%;"></div>
           </div>
           <div class="category-item-values">
             <span>${formatCOP(gastado)} de ${formatCOP(limite)}</span>
@@ -578,17 +578,27 @@ class DesktopApp {
     this.renderMovimientos();
   }
 
+  renderizarMovimientos() {
+    return this.renderMovimientos();
+  }
+
   renderMovimientos() {
     const tbody = document.getElementById('tableFullMovements');
     if (!tbody) return;
 
     // Actualizar KPIs de Movimientos (del período seleccionado)
     const kpiIng = document.getElementById('movKpiIngresos');
-    if (kpiIng) kpiIng.textContent = `+${formatCOP(Finanzas.calcTotalIngresos())}`;
+    if (kpiIng) {
+      kpiIng.textContent = `+${formatCOP(window.PersonalPlanner.report('movements').ingresos)}`;
+    }
     const kpiGas = document.getElementById('movKpiGastos');
-    if (kpiGas) kpiGas.textContent = `-${formatCOP(Finanzas.calcTotalGastos())}`;
+    if (kpiGas) {
+      kpiGas.textContent = `-${formatCOP(window.PersonalPlanner.report('movements').gastos)}`;
+    }
     const kpiBal = document.getElementById('movKpiBalance');
-    if (kpiBal) kpiBal.textContent = formatCOP(Finanzas.calcBalanceNeto(), true);
+    if (kpiBal) {
+      kpiBal.textContent = formatCOP(window.PersonalPlanner.report('movements').balance, true);
+    }
 
     const filterType = this.currentMovFilter;
     const catSelect = document.getElementById('selectMovCategory')?.value || 'TODAS';
@@ -596,7 +606,7 @@ class DesktopApp {
 
     // Filtra por el período seleccionado
     const items = window.PersonalMovementsDomain.filtrarMovimientos(
-      Finanzas.getMovimientosPeriodo(),
+      window.PersonalPlanner.movements('movements'),
       {
         tipo: filterType,
         categoria: catSelect,
@@ -607,11 +617,11 @@ class DesktopApp {
 
     const countLabel = document.getElementById('lblTableTotalCount');
     if (countLabel) {
-      countLabel.textContent = `Mostrando ${items.length} movimientos de ${Finanzas.getNombrePeriodo()} (${Finanzas.state.movimientos.length} históricos)`;
+      countLabel.textContent = `Mostrando ${items.length} movimientos de ${window.PersonalPlanner.label('movements')} (${Finanzas.state.movimientos.length} históricos)`;
     }
 
     if (items.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--pc-text-muted);">No hay movimientos registrados en ${Finanzas.getNombrePeriodo()} con los filtros aplicados.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--pc-text-muted);">No hay movimientos registrados en ${window.PersonalPlanner.label('movements')} con los filtros aplicados.</td></tr>`;
       return;
     }
 
@@ -621,7 +631,7 @@ class DesktopApp {
       const sign = isIncome ? '+' : '-';
       const colorClass = isIncome ? 'income' : 'expense';
       const icon = isIncome ? '↙' : '↗';
-      const catObj = (isIncome ? CATEGORIAS_INGRESO : CATEGORIAS_GASTO).find(
+      const catObj = (isIncome ? CATEGORIAS_INGRESO : Finanzas.getCategorias(true).gasto).find(
         (c) => c.id === m.categoria,
       ) || { icon: '🏷️' };
 
@@ -629,7 +639,7 @@ class DesktopApp {
         <tr>
           <td><span style="font-weight: 700; color: ${isIncome ? 'var(--pc-green)' : 'var(--pc-red)'}">${icon} ${escapeHTML(m.tipo)}</span></td>
           <td><strong>${escapeHTML(m.concepto)}</strong></td>
-          <td><span class="table-category-badge">${catObj.icon} ${escapeHTML(m.categoria)}</span></td>
+          <td><span class="table-category-badge">${catObj.icon} ${escapeHTML(catObj.nombre || m.categoria)}</span></td>
           <td>${escapeHTML(m.fecha)}</td>
           <td><span style="font-size: 0.8rem; color: var(--pc-text-muted);">${escapeHTML(m.cuenta || 'Principal')}</span></td>
           <td class="table-amount-cell ${colorClass}">${sign}${formatCOP(m.valor)}</td>
@@ -668,7 +678,7 @@ class DesktopApp {
     const grid = document.getElementById('regCategoryGrid');
     if (!grid) return;
 
-    const cats = this.formType === 'GASTO' ? CATEGORIAS_GASTO : CATEGORIAS_INGRESO;
+    const cats = this.formType === 'GASTO' ? Finanzas.getCategorias().gasto : CATEGORIAS_INGRESO;
     let html = '';
     cats.forEach((c) => {
       const isSelected = c.id === this.formCategory;
@@ -692,7 +702,7 @@ class DesktopApp {
     const inputVal = document.getElementById('regInputMonto');
     const preview = window.PersonalBudgetDomain.proyectarMovimiento({
       tipo: this.formType,
-      valor: inputVal?.value || 0,
+      valor: window.FinanzasMoneyInputs.number(inputVal?.value),
       saldoActual: Finanzas.calcSaldoTotal(),
       presupuesto: Finanzas.calcPresupuestoStatus(),
     });
@@ -705,7 +715,12 @@ class DesktopApp {
     }
 
     const lblCat = document.getElementById('lblLiveImpactCategory');
-    if (lblCat) lblCat.textContent = this.formCategory;
+    if (lblCat) {
+      lblCat.textContent =
+        [...Finanzas.getCategorias().gasto, ...Finanzas.getCategorias().ingreso].find(
+          (c) => c.id === this.formCategory,
+        )?.nombre || this.formCategory;
+    }
 
     const lblCurBal = document.getElementById('lblLiveCurrentBalance');
     if (lblCurBal) lblCurBal.textContent = formatCOP(saldoActual);
@@ -735,23 +750,30 @@ class DesktopApp {
     }
   }
 
-  async handleGuardarMovimientoForm() {
+  async handleGuardarMovimientoForm(e) {
+    e?.preventDefault();
     const inputMonto = document.getElementById('regInputMonto');
     const inputConcepto = document.getElementById('regInputConcepto');
     const inputFecha = document.getElementById('regInputFecha');
     const selectCuenta = document.getElementById('regSelectCuenta');
 
-    const valor = Number(inputMonto?.value);
+    const valor = window.FinanzasMoneyInputs.number(inputMonto?.value);
     const concepto = inputConcepto?.value ? inputConcepto.value.trim() : '';
     const fecha = inputFecha?.value || obtenerFechaHoyISO();
     const cuenta = selectCuenta?.value || 'Principal';
 
     if (!isFinite(valor) || valor <= 0) {
-      alert('Por favor ingrese un valor numérico válido mayor a cero.');
+      window.FinanzasForms.showError(
+        'Por favor ingrese un valor numérico válido mayor a cero.',
+        'regInputMonto',
+      );
       return;
     }
     if (!concepto) {
-      alert('Por favor ingrese una descripción para el movimiento.');
+      window.FinanzasForms.showError(
+        'Por favor ingrese una descripción para el movimiento.',
+        'regInputConcepto',
+      );
       return;
     }
 
@@ -765,10 +787,19 @@ class DesktopApp {
     });
 
     if (res.error) {
-      alert(res.error);
+      window.FinanzasForms.showError(res.error);
       return;
     }
 
+    if (inputMonto) inputMonto.value = '';
+    if (inputConcepto) inputConcepto.value = '';
+    this.currentMovFilter = 'TODOS';
+    for (const id of ['inputMovSearchTable', 'selectMovCategory']) {
+      const input = document.getElementById(id);
+      if (input) input.value = id === 'selectMovCategory' ? 'TODAS' : '';
+    }
+    window.PersonalPlanner.resetMovements();
+    this.renderAll();
     this.showToast('✔ Movimiento registrado con éxito.');
     this.switchView('movimientos');
   }
@@ -800,14 +831,12 @@ class DesktopApp {
     const container = document.getElementById('planDetailedCategoriesList');
     if (!container) return;
 
-    const gastosCat = Finanzas.calcGastosPorCategoria();
     let html = '';
 
-    CATEGORIAS_GASTO.forEach((c) => {
-      const gastado = gastosCat[c.id] || 0;
-      const limite = Finanzas.getLimitesCategorias()[c.id] ?? 0;
-      const pct = limite > 0 ? Math.min(100, Math.round((gastado / limite) * 100)) : 0;
-      const colorClass = pct > 90 ? 'red' : pct > 75 ? 'yellow' : 'green';
+    Finanzas.getCategoriasPresupuesto().forEach((c) => {
+      const { gastado, limite } = c;
+      const pct = Math.round(c.porcentajeReal);
+      const colorClass = c.excedido || pct > 90 ? 'red' : pct > 75 ? 'yellow' : 'green';
 
       html += `
         <div style="background: var(--pc-bg); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 0.85rem;">
@@ -816,10 +845,10 @@ class DesktopApp {
               <span style="font-size: 1.25rem;">${c.icon}</span>
               <span>${escapeHTML(c.nombre)}</span>
             </div>
-            <strong style="color: ${pct > 90 ? 'var(--pc-red)' : 'var(--pc-teal-dark)'};">${pct}%</strong>
+            <strong style="color: ${c.excedido || pct > 90 ? 'var(--pc-red)' : 'var(--pc-teal-dark)'};">${limite > 0 ? `${pct}%` : 'Sin asignar'}</strong>
           </div>
           <div class="progress-container big">
-            <div class="progress-fill ${colorClass}" style="width: ${pct}%;"></div>
+            <div class="progress-fill ${colorClass}" style="width: ${c.porcentaje}%;"></div>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--pc-text-muted); margin-top: 0.25rem;">
             <span>Gastado: ${formatCOP(gastado)}</span>
@@ -1038,10 +1067,11 @@ class DesktopApp {
   // PANTALLA 7: INFORMES Y ANALÍTICA
   // ==========================================================================
   renderInformesView() {
-    const balNeto = Finanzas.calcBalanceNeto();
+    const report = window.PersonalPlanner.report();
+    const balNeto = report.balance;
     const tasaAhorro = Finanzas.calcTasaAhorro();
-    const ing = Finanzas.calcTotalIngresos();
-    const gas = Finanzas.calcTotalGastos();
+    const ing = report.ingresos;
+    const gas = report.gastos;
 
     const elBal = document.getElementById('infKpiBalanceNeto');
     if (elBal) elBal.textContent = formatCOP(balNeto, true);
@@ -1055,9 +1085,9 @@ class DesktopApp {
     // Tabla de desglose por categoría
     const tbody = document.getElementById('tableCategoryBreakdown');
     if (tbody) {
-      const gastosCat = Finanzas.calcGastosPorCategoria();
+      const gastosCat = report.categories;
       let html = '';
-      CATEGORIAS_GASTO.forEach((c) => {
+      Finanzas.getCategorias(true).gasto.forEach((c) => {
         const gastado = gastosCat[c.id] || 0;
         const pctDelTotal = gas > 0 ? ((gastado / gas) * 100).toFixed(1) : '0.0';
         const limite = Finanzas.getLimitesCategorias()[c.id] ?? 0;
@@ -1102,7 +1132,9 @@ class DesktopApp {
 
     // Saldo inicial configurable
     const inpSaldoIni = document.getElementById('inputPerfilSaldoInicial');
-    if (inpSaldoIni) inpSaldoIni.value = Finanzas.state.saldoInicial || 0;
+    if (inpSaldoIni) {
+      inpSaldoIni.value = window.FinanzasMoneyInputs.format(Finanzas.state.saldoInicial || 0);
+    }
 
     document.querySelectorAll('.pc-space-option[data-space]').forEach((button) => {
       const active = button.dataset.space === (Finanzas.state.moduloActivo || 'PERSONAL');
@@ -1200,7 +1232,7 @@ class DesktopApp {
     if (canvasBars) {
       if (this.chartInformesBars) this.chartInformesBars.destroy();
 
-      const realData = obtenerHistorialMensualReal(Finanzas.state.movimientos);
+      const realData = obtenerHistorialMensualReal(window.PersonalPlanner.movements('reports'));
       let labels = realData.labels;
       let dataIng = realData.ingresos;
       let dataGas = realData.gastos;
@@ -1243,12 +1275,12 @@ class DesktopApp {
     if (canvasDonut) {
       if (this.chartInformesDonut) this.chartInformesDonut.destroy();
 
-      const gastosCat = Finanzas.calcGastosPorCategoria();
+      const gastosCat = window.PersonalPlanner.report().categories;
       const labels = [];
       const data = [];
       const colors = [];
 
-      CATEGORIAS_GASTO.forEach((c, index) => {
+      Finanzas.getCategorias(true).gasto.forEach((c, index) => {
         const val = gastosCat[c.id] || 0;
         if (val > 0) {
           labels.push(c.nombre);
@@ -1293,10 +1325,13 @@ class DesktopApp {
   // GESTIÓN DE MODALES
   // ==========================================================================
   openModalNuevoMovimiento() {
-    document.getElementById('modalPcNuevoMovimiento')?.classList.remove('hidden');
+    this.setModalQuickType(this.modalQuickType);
+    const date = document.getElementById('modalQuickFecha');
+    if (date && !date.value) date.value = obtenerFechaHoyISO();
+    window.FinanzasDialogs.open('modalPcNuevoMovimiento');
   }
   closeModalNuevoMovimiento() {
-    document.getElementById('modalPcNuevoMovimiento')?.classList.add('hidden');
+    window.FinanzasDialogs.close('modalPcNuevoMovimiento');
   }
 
   setModalQuickType(tipo) {
@@ -1309,14 +1344,9 @@ class DesktopApp {
       btnGasto?.classList.add('active', 'expense');
       btnIngreso?.classList.remove('active', 'income');
       if (selectCat) {
-        selectCat.innerHTML = `
-          <option value="Alimentación">🛒 Alimentación</option>
-          <option value="Transporte">🚌 Transporte</option>
-          <option value="Ocio">☕ Ocio</option>
-          <option value="Vivienda">🏠 Vivienda</option>
-          <option value="Sanidad">⚕️ Sanidad</option>
-          <option value="Otros">··· Otros</option>
-        `;
+        selectCat.innerHTML = Finanzas.getCategorias()
+          .gasto.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.nombre)}</option>`)
+          .join('');
       }
     } else {
       btnIngreso?.classList.add('active', 'income');
@@ -1336,7 +1366,9 @@ class DesktopApp {
 
   async handleQuickMovementSubmit(e) {
     e.preventDefault();
-    const valor = Number(document.getElementById('modalQuickValor')?.value);
+    const valor = window.FinanzasMoneyInputs.number(
+      document.getElementById('modalQuickValor')?.value,
+    );
     const concepto = document.getElementById('modalQuickConcepto')?.value
       ? document.getElementById('modalQuickConcepto').value.trim()
       : '';
@@ -1344,11 +1376,11 @@ class DesktopApp {
     const fecha = document.getElementById('modalQuickFecha')?.value || obtenerFechaHoyISO();
 
     if (!isFinite(valor) || valor <= 0) {
-      alert('Por favor ingrese un valor mayor a cero.');
+      window.FinanzasForms.showError('Por favor ingrese un valor mayor a cero.', 'modalQuickValor');
       return;
     }
     if (!concepto) {
-      alert('Por favor ingrese una descripción.');
+      window.FinanzasForms.showError('Por favor ingrese una descripción.', 'modalQuickConcepto');
       return;
     }
 
@@ -1362,36 +1394,45 @@ class DesktopApp {
     });
 
     if (res.error) {
-      alert(res.error);
+      window.FinanzasForms.showError(res.error);
       return;
     }
 
     this.closeModalNuevoMovimiento();
+    window.PersonalPlanner.resetMovements();
+    this.renderAll();
     this.showToast('✔ Movimiento registrado.');
   }
 
   // Modal Metas
   openModalNuevaMeta() {
-    document.getElementById('modalPcNuevaMeta')?.classList.remove('hidden');
+    window.FinanzasDialogs.open('modalPcNuevaMeta');
   }
   closeModalNuevaMeta() {
-    document.getElementById('modalPcNuevaMeta')?.classList.add('hidden');
+    window.FinanzasDialogs.close('modalPcNuevaMeta');
   }
   async handleNuevaMetaSubmit(e) {
     e.preventDefault();
     const nombre = document.getElementById('inputMetaNombre')?.value || '';
-    const objetivo = Number(document.getElementById('inputMetaObjetivo')?.value);
-    const ahorrado = Number(document.getElementById('inputMetaAhorrado')?.value || 0);
+    const objetivo = window.FinanzasMoneyInputs.number(
+      document.getElementById('inputMetaObjetivo')?.value,
+    );
+    const ahorrado = window.FinanzasMoneyInputs.number(
+      document.getElementById('inputMetaAhorrado')?.value || 0,
+    );
     const plazo = document.getElementById('inputMetaPlazo')?.value || '';
 
     if (!isFinite(objetivo) || objetivo <= 0) {
-      alert('El valor objetivo debe ser mayor a cero.');
+      window.FinanzasForms.showError(
+        'El valor objetivo debe ser mayor a cero.',
+        'inputMetaObjetivo',
+      );
       return;
     }
 
     const res = await Finanzas.agregarMeta({ nombre, objetivo, ahorrado, plazo });
     if (res.error) {
-      alert(res.error);
+      window.FinanzasForms.showError(res.error);
       return;
     }
 
@@ -1402,24 +1443,29 @@ class DesktopApp {
   openModalAportarMeta(metaId, metaNombre) {
     document.getElementById('aporteMetaId').value = metaId;
     document.getElementById('lblAporteMetaTitle').textContent = `Aportar a: ${metaNombre}`;
-    document.getElementById('modalPcAportarMeta')?.classList.remove('hidden');
+    window.FinanzasDialogs.open('modalPcAportarMeta');
   }
   closeModalAportarMeta() {
-    document.getElementById('modalPcAportarMeta')?.classList.add('hidden');
+    window.FinanzasDialogs.close('modalPcAportarMeta');
   }
   async handleAporteMetaSubmit(e) {
     e.preventDefault();
     const metaId = document.getElementById('aporteMetaId')?.value;
-    const monto = Number(document.getElementById('inputAporteMetaValor')?.value);
+    const monto = window.FinanzasMoneyInputs.number(
+      document.getElementById('inputAporteMetaValor')?.value,
+    );
 
     if (!isFinite(monto) || monto <= 0) {
-      alert('Por favor ingrese un monto positivo para aportar.');
+      window.FinanzasForms.showError(
+        'Por favor ingrese un monto positivo para aportar.',
+        'inputAporteMetaValor',
+      );
       return;
     }
 
     const res = await Finanzas.aportarMeta(metaId, monto);
     if (res.error) {
-      alert(res.error);
+      window.FinanzasForms.showError(res.error);
       return;
     }
 
@@ -1429,26 +1475,38 @@ class DesktopApp {
 
   // Modal Deudas
   openModalNuevaDeuda() {
-    document.getElementById('modalPcNuevaDeuda')?.classList.remove('hidden');
+    window.FinanzasDialogs.open('modalPcNuevaDeuda');
   }
   closeModalNuevaDeuda() {
-    document.getElementById('modalPcNuevaDeuda')?.classList.add('hidden');
+    window.FinanzasDialogs.close('modalPcNuevaDeuda');
   }
   async handleNuevaDeudaSubmit(e) {
     e.preventDefault();
     const nombre = document.getElementById('inputDeudaNombre')?.value || '';
-    const valorInicial = Number(document.getElementById('inputDeudaMontoInicial')?.value);
+    const valorInicial = window.FinanzasMoneyInputs.number(
+      document.getElementById('inputDeudaMontoInicial')?.value,
+    );
     const saldoPendienteRaw = document.getElementById('inputDeudaSaldoPendiente')?.value;
-    const saldoPendiente = saldoPendienteRaw ? Number(saldoPendienteRaw) : valorInicial;
-    const cuotaMensual = Number(document.getElementById('inputDeudaCuota')?.value || 0);
+    const saldoPendiente = saldoPendienteRaw
+      ? window.FinanzasMoneyInputs.number(saldoPendienteRaw)
+      : valorInicial;
+    const cuotaMensual = window.FinanzasMoneyInputs.number(
+      document.getElementById('inputDeudaCuota')?.value || 0,
+    );
     const condiciones = document.getElementById('inputDeudaCondiciones')?.value || '';
 
     if (!isFinite(valorInicial) || valorInicial <= 0) {
-      alert('El valor inicial debe ser un número positivo.');
+      window.FinanzasForms.showError(
+        'El valor inicial debe ser un número positivo.',
+        'inputDeudaMontoInicial',
+      );
       return;
     }
     if (saldoPendiente > valorInicial) {
-      alert('El saldo pendiente no puede superar el valor inicial de la deuda.');
+      window.FinanzasForms.showError(
+        'El saldo pendiente no puede superar el valor inicial de la deuda.',
+        'inputDeudaSaldoPendiente',
+      );
       return;
     }
 
@@ -1462,7 +1520,7 @@ class DesktopApp {
       proximoPago,
     });
     if (res.error) {
-      alert(res.error);
+      window.FinanzasForms.showError(res.error);
       return;
     }
 
@@ -1478,18 +1536,23 @@ class DesktopApp {
     accounts.replaceChildren(...Finanzas.getCuentas().map((c) => new Option(c.nombre, c.id)));
     document.getElementById('inputAbonoDeudaFecha').value = obtenerFechaHoyISO();
     document.getElementById('lblAbonoDeudaTitle').textContent = `Abonar a: ${deudaNombre}`;
-    document.getElementById('modalPcAbonarDeuda')?.classList.remove('hidden');
+    window.FinanzasDialogs.open('modalPcAbonarDeuda');
   }
   closeModalAbonarDeuda() {
-    document.getElementById('modalPcAbonarDeuda')?.classList.add('hidden');
+    window.FinanzasDialogs.close('modalPcAbonarDeuda');
   }
   async handleAbonoDeudaSubmit(e) {
     e.preventDefault();
     const deudaId = document.getElementById('abonoDeudaId')?.value;
-    const monto = Number(document.getElementById('inputAbonoDeudaValor')?.value);
+    const monto = window.FinanzasMoneyInputs.number(
+      document.getElementById('inputAbonoDeudaValor')?.value,
+    );
 
     if (!isFinite(monto) || monto <= 0) {
-      alert('Por favor ingrese un monto positivo para abonar.');
+      window.FinanzasForms.showError(
+        'Por favor ingrese un monto positivo para abonar.',
+        'inputAbonoDeudaValor',
+      );
       return;
     }
 
@@ -1499,7 +1562,7 @@ class DesktopApp {
       operationKey: document.getElementById('modalPcAbonarDeuda').dataset.operationKey,
     });
     if (res.error) {
-      alert(res.error);
+      window.FinanzasForms.showError(res.error);
       return;
     }
 
@@ -1509,26 +1572,36 @@ class DesktopApp {
 
   // Modal Presupuesto
   openModalAjustarPresupuesto() {
+    const modal = document.getElementById('modalPcAjustarPresupuesto');
+    modal.dataset.period = Finanzas.clavePeriodo();
+    modal.querySelector('h3').textContent = `Presupuesto de ${Finanzas.getNombrePeriodo()}`;
     const input = document.getElementById('inputPresupuestoGlobal');
-    if (input) input.value = Finanzas.getPresupuestoPeriodo();
-    document.getElementById('modalPcAjustarPresupuesto')?.classList.remove('hidden');
+    if (input) input.value = window.FinanzasMoneyInputs.format(Finanzas.getPresupuestoPeriodo());
+    window.FinanzasDialogs.open('modalPcAjustarPresupuesto');
   }
   closeModalAjustarPresupuesto() {
-    document.getElementById('modalPcAjustarPresupuesto')?.classList.add('hidden');
+    window.FinanzasDialogs.close('modalPcAjustarPresupuesto');
   }
   async handlePresupuestoSubmit(e) {
     e.preventDefault();
-    const monto = Number(document.getElementById('inputPresupuestoGlobal')?.value);
+    const monto = window.FinanzasMoneyInputs.number(
+      document.getElementById('inputPresupuestoGlobal')?.value,
+    );
     if (isFinite(monto) && monto >= 0) {
-      const result = await Finanzas.actualizarPresupuesto(monto);
+      const result = await Finanzas.actualizarPresupuesto(monto, {
+        expectedPeriod: document.getElementById('modalPcAjustarPresupuesto').dataset.period,
+      });
       if (result.error) {
-        alert(result.error);
+        window.FinanzasForms.showError(result.error);
         return;
       }
       this.closeModalAjustarPresupuesto();
       this.showToast(`✔ Presupuesto de ${Finanzas.getNombrePeriodo()} actualizado.`);
     } else {
-      alert('Por favor ingrese un monto válido para el presupuesto.');
+      window.FinanzasForms.showError(
+        'Por favor ingrese un monto válido para el presupuesto.',
+        'inputPresupuestoGlobal',
+      );
     }
   }
 
@@ -1540,11 +1613,13 @@ class DesktopApp {
     const inpMail = document.getElementById('inputPerfilEmail');
     if (inpMail) inpMail.value = u.email;
     const inpSaldo = document.getElementById('inputPerfilSaldoInicial');
-    if (inpSaldo) inpSaldo.value = (Finanzas.state.saldoInicial || 0).toFixed(2);
-    document.getElementById('modalPcEditarPerfil')?.classList.remove('hidden');
+    if (inpSaldo) {
+      inpSaldo.value = window.FinanzasMoneyInputs.format(Finanzas.state.saldoInicial || 0);
+    }
+    window.FinanzasDialogs.open('modalPcEditarPerfil');
   }
   closeModalEditarPerfil() {
-    document.getElementById('modalPcEditarPerfil')?.classList.add('hidden');
+    window.FinanzasDialogs.close('modalPcEditarPerfil');
   }
   async handlePerfilSubmit(e) {
     e.preventDefault();
@@ -1553,12 +1628,12 @@ class DesktopApp {
     const saldoInicialInput = document.getElementById('inputPerfilSaldoInicial');
     const saldoInicial =
       saldoInicialInput && saldoInicialInput.value.trim() !== ''
-        ? Number(saldoInicialInput.value)
+        ? window.FinanzasMoneyInputs.number(saldoInicialInput.value)
         : null;
 
     const result = await Finanzas.actualizarPerfil({ nombre, email, saldoInicial });
     if (result.error) {
-      alert(result.error);
+      window.FinanzasForms.showError(result.error);
       return;
     }
     this.closeModalEditarPerfil();
@@ -1567,10 +1642,10 @@ class DesktopApp {
 
   // Modal Académico
   openAcademicModal() {
-    document.getElementById('modalPcAcademic')?.classList.remove('hidden');
+    window.FinanzasDialogs.open('modalPcAcademic');
   }
   closeAcademicModal() {
-    document.getElementById('modalPcAcademic')?.classList.add('hidden');
+    window.FinanzasDialogs.close('modalPcAcademic');
   }
 
   // ==========================================================================
@@ -1594,7 +1669,11 @@ class DesktopApp {
   }
 
   async eliminarDeuda(id) {
-    if (confirm('¿Desea eliminar este pasivo?')) {
+    if (
+      confirm(
+        '¿Eliminar esta deuda? Los pagos y el historial se conservarán si corresponde archivarla.',
+      )
+    ) {
       if (!(await Finanzas.eliminarDeuda(id))) {
         this.showToast('No se confirmó la eliminación. Revisa el aviso de persistencia.');
         return;
@@ -1704,7 +1783,11 @@ class DesktopApp {
   }
 
   async restablecerDatos() {
-    if (confirm('¿Restablecer todos los datos a la configuración inicial del proyecto?')) {
+    if (
+      confirm(
+        '¿Restablecer los datos? Se reemplazará la información actual. Descarga primero una copia desde Perfil y ajustes.',
+      )
+    ) {
       try {
         await Finanzas.resetState();
         this.showToast('🔄 Datos iniciales restablecidos.');
@@ -1726,6 +1809,7 @@ class DesktopApp {
 
     const toast = document.createElement('div');
     toast.className = 'toast-notice';
+    toast.setAttribute('role', 'status');
     toast.textContent = mensaje;
     document.body.appendChild(toast);
 

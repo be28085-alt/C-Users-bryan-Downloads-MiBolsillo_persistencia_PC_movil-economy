@@ -10,14 +10,19 @@
   const number = (value, money = false) =>
     money
       ? window.BusinessNumbers.parseMoneyInput(value || '0')
-      : window.BusinessNumbers.parseQuantityInput(value || '0');
+      : window.FinanzasMoneyInputs.parseNumber(value || '0');
   function field(api, label, name, input = '', numeric = false) {
+    const monetary = numeric && /(?:tarifa|pagoInicial|precioManual)$/.test(name);
     return api.field(
       label,
       name,
-      input,
+      monetary
+        ? window.FinanzasMoneyInputs.format(input, 4)
+        : numeric
+          ? window.FinanzasMoneyInputs.formatQuantity(input)
+          : input,
       numeric
-        ? 'inputmode="decimal" data-prod-number'
+        ? `inputmode="decimal" data-prod-number ${monetary ? 'data-money-scale="4"' : ''}`
         : name.endsWith('.fecha')
           ? 'type="date"'
           : 'maxlength="200"',
@@ -79,11 +84,43 @@
   function components(api, r, actual = false) {
     return `<section class="production-components" data-production-actual="${actual}"><fieldset><legend>Materias primas y componentes</legend><div data-prod-materials>${(r.ingredientes?.length ? r.ingredientes : [{}]).map((row) => material(api, row, actual)).join('')}</div>${api.button('+ Componente', 'production-add-material')}</fieldset><fieldset><legend>Mano de obra flexible</legend><p class="bm-note">Sin contrato obligatorio. Por hora/día indica la cantidad por unidad o el total del lote. Los pagos de fabricación se registran una sola vez en sus obligaciones.</p><div data-prod-labor>${(r.manoObra || []).map((row) => work(api, row)).join('')}</div>${api.button('+ Trabajador / actividad', 'production-add-labor')}</fieldset><fieldset><legend>Costos adicionales</legend><div data-prod-extras>${(r.costosAdicionales || []).map((row) => work(api, row, true)).join('')}</div>${api.button('+ Costo adicional', 'production-add-extra')}</fieldset></section>`;
   }
+  /** Configuración compartida; guardar la sugerencia nunca modifica el precio vigente. */
+  function pricingFields(api, record) {
+    return `<fieldset><legend>Precio sugerido</legend><div class="bm-form-grid">${api.select(
+      'Modalidad de precio',
+      'modalidadPrecio',
+      [
+        ['COSTO', 'Ganancia sobre costo'],
+        ['MARGEN', 'Margen sobre venta'],
+        ['MANUAL', 'Precio manual'],
+      ],
+      record.precio?.modalidad || 'COSTO',
+    )}${field(api, 'Porcentaje deseado', 'porcentajeGanancia', record.precio?.porcentaje || 0, true)}${field(api, 'Precio manual COP', 'precioManual', record.precio?.manual || 0, true)}</div><p class="bm-note">Guardar configura la sugerencia. El precio de venta solo cambia al aplicar y confirmar el precio sugerido en Costos y precios.</p></fieldset>`;
+  }
+  function collectPricing(root) {
+    return {
+      modalidad: value(root, 'modalidadPrecio'),
+      porcentaje: number(value(root, 'porcentajeGanancia')),
+      manual: number(value(root, 'precioManual'), true),
+    };
+  }
+  function pricingNotice(recipe, estimate) {
+    if (estimate.bajoCosto) {
+      return '<p role="alert">El precio sugerido está por debajo del costo estimado.</p>';
+    }
+    if (recipe.precio?.modalidad !== 'MANUAL' && !Number(recipe.precio?.porcentaje || 0)) {
+      return '<p class="bm-note">El porcentaje es 0 %: el precio sugerido equivale al costo estimado, sin ganancia.</p>';
+    }
+    return '';
+  }
   function fields(api, kind, record = {}) {
+    if (kind === 'recipePricing') {
+      return `<p>Receta: <strong>${api.E(record.nombre)}</strong></p>${pricingFields(api, record)}<output data-production-preview aria-live="polite"></output>`;
+    }
     if (kind === 'applyRecipePrice') {
       const c = window.BusinessProductionDomain.estimate(state(), record, record.cantidadBase),
         p = state().productos.find((p) => p.id === record.productoId);
-      return `<p>Producto: <strong>${api.E(p.nombre)}</strong></p><p>Costo estimado unitario: ${api.money(c.costoUnitario)} · Precio actual: ${api.money(p.precioVenta)} · <strong>Nuevo precio: ${api.money(c.precioSugerido)}</strong></p><p>${c.bajoCosto ? 'El precio sugerido es inferior al costo. ' : ''}Ganancia por unidad: ${api.money(c.gananciaUnitaria)}. Confirma para actualizar el precio definitivo; las ventas anteriores conservan sus valores.</p><input type="hidden" name="precioConfirmado" value="${api.E(c.precioSugerido)}"><input type="hidden" name="costoConfirmado" value="${api.E(c.costoUnitario)}">`;
+      return `<p>Producto: <strong>${api.E(p.nombre)}</strong></p><p>Costo estimado unitario: ${api.money(c.costoUnitario)} · Precio actual: ${api.money(p.precioVenta)} · <strong>Nuevo precio: ${api.money(c.precioSugerido)}</strong></p>${pricingNotice(record, c)}<p>Ganancia por unidad: ${api.money(c.gananciaUnitaria)}. Confirma para actualizar el precio definitivo; las ventas anteriores conservan sus valores.</p><input type="hidden" name="precioConfirmado" value="${api.E(c.precioSugerido)}"><input type="hidden" name="costoConfirmado" value="${api.E(c.costoUnitario)}">`;
     }
     if (
       [
@@ -105,16 +142,7 @@
           ['ARCHIVADO', 'Archivada'],
         ],
         record.estado || 'ACTIVO',
-      )}<span>Unidad del producto terminado: ${api.E(state().productos.find((p) => p.id === record.productoId)?.unidadMedida || 'Según producto seleccionado')}</span></div>${api.button('+ Crear producto terminado', 'form', 'data-kind="product"')}${components(api, record)}<fieldset><legend>Precio de venta y rentabilidad</legend><div class="bm-form-grid">${api.select(
-        'Modalidad de precio',
-        'modalidadPrecio',
-        [
-          ['COSTO', 'Ganancia sobre costo'],
-          ['MARGEN', 'Margen sobre venta'],
-          ['MANUAL', 'Precio manual'],
-        ],
-        record.precio?.modalidad || 'COSTO',
-      )}${field(api, 'Porcentaje deseado', 'porcentajeGanancia', record.precio?.porcentaje || 0, true)}${field(api, 'Precio manual COP', 'precioManual', record.precio?.manual || 0, true)}</div><p class="bm-note">El precio sugerido no cambia el definitivo hasta confirmarlo desde Costos y precios.</p></fieldset><output data-production-preview aria-live="polite"></output>`;
+      )}<span>Unidad del producto terminado: ${api.E(state().productos.find((p) => p.id === record.productoId)?.unidadMedida || 'Según producto seleccionado')}</span></div>${api.button('+ Crear producto terminado', 'form', 'data-kind="product"')}${components(api, record)}${pricingFields(api, record)}<output data-production-preview aria-live="polite"></output>`;
     }
     const recipe = (state().formulas || []).find((f) => f.id === (record.formulaId || record.id));
     const actual = Boolean(record.materiales);
@@ -138,6 +166,7 @@
     )}${field(api, 'Observaciones', 'notas', record.notas)}</div><label><input type="checkbox" data-production-actual-toggle ${actual ? 'checked' : ''}> Introducir consumos reales para todo el lote (sin volver a escalar cantidades)</label>${components(api, draft, actual)}<output data-production-preview aria-live="polite"></output>`;
   }
   function collect(root, kind) {
+    if (kind === 'recipePricing') return { precio: collectPricing(root) };
     const rows = (type) => [...root.querySelectorAll(`[data-prod-row="${type}"]`)];
     const labor = (type) =>
       rows(type).map((row) => ({
@@ -167,11 +196,7 @@
     if (kind === 'formula') {
       Object.assign(data, {
         ingredientes: ingredients,
-        precio: {
-          modalidad: value(root, 'modalidadPrecio'),
-          porcentaje: number(value(root, 'porcentajeGanancia')),
-          manual: number(value(root, 'precioManual'), true),
-        },
+        precio: collectPricing(root),
       });
     } else if (root.querySelector('[data-production-actual-toggle]')?.checked) {
       data.materiales = ingredients;
@@ -184,24 +209,28 @@
     try {
       const data = collect(root, kind, record);
       const recipe =
-        kind === 'formula'
-          ? {
-              ...data,
-              negocioId: state().negocioActivoId,
-              productoId: value(root, 'productoId'),
-              cantidadBase: number(value(root, 'cantidadBase')),
-            }
-          : state().formulas.find((r) => r.id === value(root, 'formulaId'));
+        kind === 'recipePricing'
+          ? { ...record, precio: data.precio }
+          : kind === 'formula'
+            ? {
+                ...data,
+                negocioId: state().negocioActivoId,
+                productoId: value(root, 'productoId'),
+                cantidadBase: number(value(root, 'cantidadBase')),
+              }
+            : state().formulas.find((r) => r.id === value(root, 'formulaId'));
       if (!recipe) {
         out.textContent = 'Selecciona una receta.';
         return;
       }
-      const q = kind === 'formula' ? recipe.cantidadBase : number(value(root, 'cantidad'));
+      const q = ['formula', 'recipePricing'].includes(kind)
+        ? recipe.cantidadBase
+        : number(value(root, 'cantidad'));
       const c = window.BusinessProductionDomain.estimate(state(), recipe, q, {
         ...data,
         materiales: data.materiales || undefined,
       });
-      out.innerHTML = `<div class="bm-kpis"><p>Materiales <strong>${api.money(c.costoMateriales)}</strong></p><p>Mano de obra <strong>${api.money(c.costoManoObra)}</strong></p><p>Adicionales <strong>${api.money(c.costoAdicional)}</strong></p><p>Total <strong>${api.money(c.costoTotal)}</strong></p><p>Unitario <strong>${api.money(c.costoUnitario)}</strong></p><p>Precio sugerido <strong>${api.money(c.precioSugerido)}</strong></p></div><p ${c.bajoCosto ? 'role="alert" class="bm-note"' : ''}>${c.bajoCosto ? 'El precio está por debajo del costo. ' : ''}Ganancia unitaria: ${api.money(c.gananciaUnitaria)} · ganancia/costo: ${c.gananciaSobreCosto ?? '—'}% · margen/venta: ${c.margenVenta ?? '—'}%</p>${api.tableHtml(c.materiales, [api.col('Componente', (r) => r.nombre), api.col('Unidad', (r) => r.unidadMedida), api.col('Requerido', (r) => r.cantidad), api.col('Disponible', (r) => r.disponible), api.col('Costo', (r) => api.money(r.costo))])}`;
+      out.innerHTML = `<div class="bm-kpis"><p>Materiales <strong>${api.money(c.costoMateriales)}</strong></p><p>Mano de obra <strong>${api.money(c.costoManoObra)}</strong></p><p>Adicionales <strong>${api.money(c.costoAdicional)}</strong></p><p>Total <strong>${api.money(c.costoTotal)}</strong></p><p>Unitario <strong>${api.money(c.costoUnitario)}</strong></p><p>Precio sugerido <strong>${api.money(c.precioSugerido)}</strong></p></div>${pricingNotice(recipe, c)}<p>Ganancia unitaria: ${api.money(c.gananciaUnitaria)} · ganancia/costo: ${c.gananciaSobreCosto ?? '—'}% · margen/venta: ${c.margenVenta ?? '—'}%</p>${api.tableHtml(c.materiales, [api.col('Componente', (r) => r.nombre), api.col('Unidad', (r) => r.unidadMedida), api.col('Requerido', (r) => r.cantidad), api.col('Disponible', (r) => r.disponible), api.col('Costo', (r) => api.money(r.costo))])}`;
     } catch (error) {
       out.textContent = error.message;
     }
@@ -369,7 +398,7 @@
     if (!c) return '';
     return `<h3>${record.costSnapshot ? 'Costos históricos reales del lote' : record.ingredientes ? 'Estimación actual de la receta' : 'Estimación inicial de la orden'}</h3><p>Materiales: ${api.money(c.costoMateriales)} · Mano de obra: ${api.money(c.costoManoObra)} · Adicionales: ${api.money(c.costoAdicional)} · Total: ${api.money(c.costoTotal)} · Unitario: ${api.money(c.costoUnitario)}</p>${api.tableHtml(c.materiales, [api.col('Material', (l) => l.nombre), api.col('Unidad', (l) => l.unidadMedida), api.col('Consumido / requerido', (l) => l.cantidad), api.col('Costo unitario', (l) => api.money(l.costoUnitario)), api.col('Costo total', (l) => api.money(l.costo))])}${api.tableHtml([...c.manoObra, ...c.costosAdicionales], [api.col('Actividad / concepto', (l) => l.actividad || l.concepto), api.col('Trabajador', (l) => l.trabajador || state().empleados.find((e) => e.id === l.empleadoId)?.nombre || 'Sin asignar'), api.col('Modalidad', (l) => l.modalidad || 'Adicional'), api.col('Cantidad real', (l) => l.cantidadReal), api.col('Tarifa', (l) => api.money(l.tarifa)), api.col('Costo', (l) => api.money(l.costo)), api.col('Pago inicial', (l) => api.money(l.montoPagado))])}`;
   }
-  function recipeTable(root, api) {
+  function costRows(root) {
     const M = window.InvoiceMoney;
     const rows = active('formulas')
       .filter((r) => matches(root, r))
@@ -401,8 +430,104 @@
           return { ...r, error: error.message };
         }
       });
-    return `<section class="bm-card"><h2>Receta</h2><p>Estimación actual frente al costo al guardar la receta. Los lotes y ventas conservan su costo histórico.</p>${api.list(root, rows, [api.col('Receta / referencia', (r) => r.nombre + ' · ' + (r.referencia || '—')), api.col('Producto', (r) => r.productoNombre), api.col('Materiales', (r) => (r.estimate ? api.money(r.estimate.costoMateriales) : r.error)), api.col('Mano de obra', (r) => api.money(r.estimate?.costoManoObra)), api.col('Adicionales', (r) => api.money(r.estimate?.costoAdicional)), api.col('Costo total / unitario', (r) => (r.estimate ? api.money(r.estimate.costoTotal) + ' / ' + api.money(r.estimate.costoUnitario) : '—')), api.col('Costo anterior', (r) => api.money(r.ultimoCostoEstimado ?? r.estimate?.costoTotal)), api.col('Variación', (r) => `${Number(r.difference) > 0 ? '↑ ' : ''}${api.money(r.difference)}`), api.col('Precio actual / sugerido', (r) => api.money(state().productos.find((p) => p.id === r.productoId)?.precioVenta) + ' / ' + api.money(r.estimate?.precioSugerido)), api.col('Ganancia actual / variación por unidad', (r) => api.money(r.unitGain) + ' / ' + api.money(r.gainDifference)), api.col('Margen anterior / actual', (r) => `${r.priorMargin ?? '—'} % / ${r.currentMargin ?? '—'} %`), api.col('Ganancia sobre costo / margen sugerido', (r) => `${r.estimate?.gananciaSobreCosto ?? '—'} % / ${r.estimate?.margenVenta ?? '—'} %`), api.col('Acciones', (r) => api.catalogActions(r, 'formulas', 'formula') + api.action('Duplicar', 'form', 'formulas', r.id, 'duplicateFormula') + api.action('Producir', 'form', 'formulas', r.id, 'production') + api.action('Crear orden', 'form', 'formulas', r.id, 'order') + api.action('Aplicar precio sugerido', 'form', 'formulas', r.id, 'applyRecipePrice'), true)], api.button('+ Receta', 'form', 'data-kind="formula"', true) + api.button('Exportar CSV', 'export'))}</section>`;
+    return rows;
   }
+  /** Composición y fabricación, sin acciones de cambio de precio. */
+  function recipeTable(root, api) {
+    const rows = active('formulas').filter((r) => matches(root, r));
+    return `<section class="bm-card production-catalog"><h2>Receta</h2><p>Define componentes, cantidades y trabajo para fabricar. Consulta el análisis económico en Costos y precios.</p>${api.list(
+      root,
+      rows,
+      [
+        api.col('Receta / referencia', (r) => r.nombre + ' · ' + (r.referencia || '—')),
+        api.col('Producto', (r) => r.productoNombre),
+        api.col('Producción base', (r) =>
+          window.BusinessProductUnits.formatQuantity(r.cantidadBase, r.unidadMedida),
+        ),
+        api.col(
+          'Composición',
+          (r) =>
+            `<details><summary>Ver composición</summary><p>${api.E(r.descripcion || 'Sin descripción')}</p><ul>${r.ingredientes.map((line) => `<li>${api.E(line.materiaPrimaNombre)}: ${api.E(window.BusinessProductUnits.formatQuantity(line.cantidadRequerida, line.unidadMedida))} · desperdicio ${api.E(line.desperdicioPorcentaje || 0)} %</li>`).join('')}</ul><p>Mano de obra: ${r.manoObra?.length || 0} actividades · Adicionales: ${r.costosAdicionales?.length || 0}</p>${api.action('Ver detalle', 'detail', 'formulas', r.id)}</details>`,
+          true,
+        ),
+        api.col(
+          'Acciones',
+          (r) =>
+            '<div class="production-actions">' +
+            api.catalogActions(r, 'formulas', 'formula') +
+            api.action('Duplicar', 'form', 'formulas', r.id, 'duplicateFormula') +
+            api.action('Producir', 'form', 'formulas', r.id, 'production') +
+            api.action('Crear orden', 'form', 'formulas', r.id, 'order') +
+            '</div>',
+          true,
+        ),
+      ],
+      api.button('+ Receta', 'form', 'data-kind="formula"', true) +
+        api.button('Exportar CSV', 'export'),
+    )}</section>`;
+  }
+  /** Estimaciones actuales; los lotes y ventas mantienen su costo histórico confirmado. */
+  function costsTable(root, api) {
+    const rows = costRows(root);
+    const content = `<section class="bm-card production-catalog"><h2>Costos y precios</h2><p>Estimaciones con los costos actuales del inventario. La comparación usa el costo al último guardado de la receta; los lotes y ventas conservan su costo histórico.</p>${api.list(
+      root,
+      rows,
+      [
+        api.col('Receta / producto', (r) => r.nombre + ' · ' + r.productoNombre),
+        api.col('Costo estimado por unidad', (r) =>
+          r.estimate ? api.money(r.estimate.costoUnitario) : r.error,
+        ),
+        api.col('Precio de venta vigente', (r) =>
+          api.money(state().productos.find((p) => p.id === r.productoId)?.precioVenta),
+        ),
+        api.col('Precio sugerido', (r) =>
+          r.estimate ? api.money(r.estimate.precioSugerido) : '—',
+        ),
+        api.col('Ganancia estimada por unidad', (r) => (r.estimate ? api.money(r.unitGain) : '—')),
+        api.col('Margen estimado vigente', (r) =>
+          r.estimate && r.currentMargin !== null ? r.currentMargin + ' %' : '—',
+        ),
+        api.col(
+          'Desglose y variación',
+          (r) =>
+            r.estimate
+              ? `<details><summary>Ver costos y comparación</summary><dl><dt>Cantidad base</dt><dd>${api.E(window.BusinessProductUnits.formatQuantity(r.cantidadBase, r.unidadMedida))}</dd><dt>Materiales / mano de obra / adicionales (base)</dt><dd>${[r.estimate.costoMateriales, r.estimate.costoManoObra, r.estimate.costoAdicional].map(api.money).join(' / ')}</dd><dt>Costo total estimado de la base</dt><dd>${api.money(r.estimate.costoTotal)}</dd><dt>Costo de la base al último guardado</dt><dd>${api.money(r.ultimoCostoEstimado ?? r.estimate.costoTotal)}</dd><dt>Cambio del costo desde el último guardado</dt><dd>${api.money(r.difference)}</dd><dt>Cambio de ganancia estimada por unidad</dt><dd>${api.money(r.gainDifference)}</dd><dt>Margen con costo guardado / actual (precio vigente)</dt><dd>${r.priorMargin ?? '—'} % / ${r.currentMargin ?? '—'} %</dd><dt>Ganancia sobre costo / margen del precio sugerido</dt><dd>${r.estimate.gananciaSobreCosto ?? '—'} % / ${r.estimate.margenVenta ?? '—'} %</dd></dl>${pricingNotice(r, r.estimate)}${api.action('Ver detalle', 'detail', 'formulas', r.id)}</details>`
+              : api.E(r.error),
+          true,
+        ),
+        api.col(
+          'Acciones',
+          (r) =>
+            '<div class="production-actions">' +
+            api.action('Configurar precio', 'form', 'formulas', r.id, 'recipePricing') +
+            (r.estimate
+              ? api.action('Aplicar precio sugerido', 'form', 'formulas', r.id, 'applyRecipePrice')
+              : '') +
+            '</div>',
+          true,
+        ),
+      ],
+      api.button('Exportar CSV', 'export'),
+    )}</section>`;
+    // El CSV conserva el desglose aunque esté plegado en la presentación.
+    root._exportColumns.push(
+      api.col('Cantidad base', (r) => r.cantidadBase),
+      api.col('Materiales (base)', (r) => r.estimate?.costoMateriales ?? ''),
+      api.col('Mano de obra (base)', (r) => r.estimate?.costoManoObra ?? ''),
+      api.col('Adicionales (base)', (r) => r.estimate?.costoAdicional ?? ''),
+      api.col('Costo total estimado (base)', (r) => r.estimate?.costoTotal ?? ''),
+      api.col(
+        'Costo al último guardado (base)',
+        (r) => r.ultimoCostoEstimado ?? r.estimate?.costoTotal ?? '',
+      ),
+      api.col('Cambio del costo (base)', (r) => r.difference ?? ''),
+      api.col('Cambio de ganancia por unidad', (r) => r.gainDifference ?? ''),
+      api.col('Ganancia sobre costo sugerida (%)', (r) => r.estimate?.gananciaSobreCosto ?? ''),
+      api.col('Margen sugerido (%)', (r) => r.estimate?.margenVenta ?? ''),
+    );
+    return content;
+  }
+
   function history(root, api) {
     const orders = active('ordenesProduccion').filter((r) => matches(root, r)),
       batches = active('producciones').filter((r) => matches(root, r, true));
@@ -550,7 +675,8 @@
       delete root.dataset[key];
     }
     const controls = '';
-    if (['recipes', 'costs'].includes(tab)) return navigation + controls + recipeTable(root, api);
+    if (tab === 'recipes') return navigation + controls + recipeTable(root, api);
+    if (tab === 'costs') return navigation + controls + costsTable(root, api);
     if (tab === 'production-history') return navigation + controls + history(root, api);
     const filteredSales = model.sales.filter(
       (s) =>

@@ -1,6 +1,6 @@
 /**
- * Ayudas de escritura sin sustituir validaciones del caso de uso o servidor. No reformatear
- * valores durante la edición de forma que se pierda la posibilidad de corregirlos.
+ * Ayudas de escritura sin sustituir validaciones del caso de uso o servidor.
+ * Las entradas monetarias delegan su edición al adaptador común de importes.
  */
 (function () {
   'use strict';
@@ -8,6 +8,7 @@
   const editing = new WeakMap();
   function policy(input) {
     if (!input?.matches?.('input,textarea') || input.readOnly || input.disabled) return null;
+    if (window.FinanzasMoneyInputs?.isNumeric(input)) return null;
     const name = `${input.name || ''} ${input.id || ''}`.toLowerCase();
     if (
       input.tagName === 'TEXTAREA' ||
@@ -55,13 +56,6 @@
         valid: (value) => (signed ? /^-?[\d.,]*$/ : /^[\d.,]*$/).test(value),
       };
     }
-    if (
-      /nombre|(?:^|\s)name(?:\s|$)|(?:first|last|full)name|categoria|cargo|unidadpersonalizada/.test(
-        name,
-      )
-    ) {
-      return { kind: 'letters', valid: (value) => /^[\p{L}\p{M}\s.'’&()/-]*$/u.test(value) };
-    }
     return null;
   }
   function state(input) {
@@ -73,7 +67,13 @@
     if (!rule) return;
     const current = state(input);
     if (rule.valid(input.value)) current.previous = input.value;
-    else input.value = current.previous;
+    else {
+      input.value = current.previous;
+      window.FinanzasForms?.showError(
+        'Revisa el formato de este campo. El carácter introducido no es válido.',
+        input,
+      );
+    }
   }
   function example(input) {
     const name =
@@ -86,12 +86,13 @@
     if (/porcentaje|descuento|percent|impuesto/.test(name)) return 'Ej.: 0';
     if (/stock|cantidad|quantity|existencia/.test(name)) return 'Ej.: 1,5';
     if (
+      input.hasAttribute('data-money-scale') ||
       input.dataset.bmNumber === 'money' ||
       /monto|precio|costo|salario|importe|valor|amount|price|presupuesto|objetivo|saldo|cuota/.test(
         name,
       )
     ) {
-      return '0.000.00';
+      return '0';
     }
     if (input.type === 'number' || input.inputMode === 'decimal') return 'Ej.: 0';
     if (/unidad/.test(name)) return 'Ej.: Rollo';
@@ -132,12 +133,22 @@
         continue;
       }
       if (!input.dataset.exampleReady) {
-        input.placeholder = example(input);
+        if (!input.placeholder) input.placeholder = example(input);
         input.dataset.exampleReady = 'true';
       }
     }
     const buttons = root.matches?.('button') ? [root] : root.querySelectorAll('button');
     for (const button of buttons) {
+      // La navegación se resalta por selección, no por el texto «Registrar».
+      if (
+        button.matches(
+          '.nav-item-btn, .nav-btn, [data-responsive-view], [data-bm="navigate"], [data-bm="tab"], [data-bm="recipe-tab"], [data-report-tab]',
+        ) ||
+        button.closest('#responsiveBottomNav, #responsiveMenu, .bm-mobile-sections')
+      ) {
+        if (button.classList.contains('app-add-action')) button.classList.remove('app-add-action');
+        continue;
+      }
       if (
         /^(?:\+|Agregar\b|Añadir\b|Crear\b|Nuevo\b|Nueva\b|Registrar\b)/i.test(
           button.textContent.trim(),
@@ -179,6 +190,10 @@
         const next = input.value.slice(0, start) + inserted + input.value.slice(end);
         if (!rule.valid(next)) {
           event.preventDefault();
+          window.FinanzasForms?.showError(
+            'Revisa el formato de este campo. El carácter introducido no es válido.',
+            input,
+          );
           return;
         }
         if (current.replaceZero) {
@@ -209,8 +224,13 @@
             ? input.value.length
             : (input.selectionEnd ?? input.value.length);
         const next = input.value.slice(0, start) + data + input.value.slice(end);
-        if (!rule.valid(next)) event.preventDefault();
-        else if (current.replaceZero) {
+        if (!rule.valid(next)) {
+          event.preventDefault();
+          window.FinanzasForms?.showError(
+            'El texto pegado no tiene el formato esperado para este campo.',
+            input,
+          );
+        } else if (current.replaceZero) {
           event.preventDefault();
           input.value = next;
           current.replaceZero = false;

@@ -6,6 +6,15 @@
     const exports = window.FinanzasExportService;
     if (!storage || !exports) return;
     const backend = storage.getBackendInfo();
+    const indicators = [];
+    for (const host of document.querySelectorAll?.('.pc-top-header, .screen-view .view-header') ||
+      []) {
+      const indicator = document.createElement('span');
+      indicator.className = 'app-save-status';
+      indicator.setAttribute('role', 'status');
+      host.after(indicator);
+      indicators.push(indicator);
+    }
     const panel = document.createElement('aside');
     panel.setAttribute('aria-label', 'Estado de guardado');
     const panelStyle =
@@ -21,6 +30,10 @@
       retry.disabled = true;
       try {
         await storage.retryPendingSave();
+      } catch {
+        // El estado del adaptador mantiene el diagnóstico; este aviso permite reintentar.
+        message.textContent =
+          'No se pudo reintentar el guardado. Conserva el formulario y revisa la conexión.';
       } finally {
         retry.disabled = false;
       }
@@ -36,6 +49,18 @@
     document.body.appendChild(panel);
     function render() {
       const status = storage.getPersistenceStatus();
+      for (const indicator of indicators) {
+        indicator.dataset.status =
+          !status.ok && status.status !== 'saving' ? 'error' : status.status;
+        indicator.textContent =
+          status.status === 'saving'
+            ? 'Guardando…'
+            : !status.ok
+              ? 'Guardado sin confirmar · revisa el aviso'
+              : status.status === 'saved'
+                ? 'Datos guardados'
+                : 'Guardado automático activo';
+      }
       panel.hidden = status.ok || status.status === 'saving';
       if (!status.ok && status.status !== 'saving') {
         const form =
@@ -67,7 +92,9 @@
                 ? 'No se confirmó el guardado en SQLite. Conserva una copia de lo visible y comprueba el servidor local. Los cambios pendientes pueden perderse al cerrar. No vuelvas a registrar la operación.'
                 : 'Los cambios están solo en memoria y se perderán al cerrar. Libera espacio o habilita el almacenamiento y pulsa Reintentar guardado. No vuelvas a registrar la operación.');
     }
-    window.addEventListener('mibolsillo:persistence', render);
+    storage.subscribe((event) => {
+      if (event.type === 'persistence') render();
+    });
     render();
 
     const exportButton = document.querySelector('button[onclick*="exportarJSON"]');
