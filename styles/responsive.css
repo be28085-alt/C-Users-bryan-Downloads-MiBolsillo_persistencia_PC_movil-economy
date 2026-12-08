@@ -123,3 +123,23 @@ html:has(.pc-app-layout), body:has(.pc-app-layout) { max-width: 100%; overflow-x
 @media (min-width:800px) {
   .bottom-sheet-container { width: min(680px,100%); margin-inline: auto; }
 }
+
+/* En celular el perfil y el destino activo ya dan contexto. Se conservan los
+   encabezados para lectores de pantalla sin repetir títulos sobre las acciones. */
+@media (max-width:799px) {
+  .pc-view > .view-top-banner > .view-heading,
+  .screen-view > .view-header > .header-titles {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  .pc-view > .view-top-banner:not(:has(button, input, select)),
+  .screen-view > .view-header:not(:has(button, input, select)) {
+    margin: 0; padding: 0; min-height: 0;
+  }
+  #responsiveBottomNav .responsive-more-action { color: var(--app-primary); }
+  #responsiveBottomNav .responsive-more-action > .responsive-more-icon {
+    display: grid; place-items: center; width: 40px; height: 36px; padding: 0;
+    border: 1px solid var(--app-border); border-radius: 10px;
+  }
+  #responsiveBottomNav .responsive-more-icon svg { display: block; }
+}

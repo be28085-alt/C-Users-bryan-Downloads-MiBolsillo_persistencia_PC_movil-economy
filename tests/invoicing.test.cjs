@@ -121,6 +121,32 @@ async function issue(a, overrides = {}) {
   const d = await a.service.saveDraft(input(overrides), randomUUID());
   return a.service.submit(d.id, randomUUID());
 }
+for (const page of ['desktop.html', 'mobile.html']) {
+  test(`${page}: un cobro no precede la emisión y conserva la intención rechazada`, async () => {
+    const a = setup({ page });
+    const future = await issue(a, { date: '2099-01-15', dueDate: '2099-02-15' });
+    const before = JSON.stringify(a.core.state);
+    const diskBefore = a.disk.get(storageKey);
+    const operation = randomUUID();
+    await assert.rejects(
+      () => a.service.pay(future.id, '1', 'Efectivo', operation),
+      /anterior.*emisión/,
+    );
+    await assert.rejects(
+      () => a.service.pay(future.id, '1', 'Efectivo', operation),
+      /anterior.*emisión/,
+    );
+    assert.equal(JSON.stringify(a.core.state), before);
+    assert.equal(a.disk.get(storageKey), diskBefore);
+    const today = a.ctx.InvoiceUtils.today();
+    const current = await issue(a, { date: today, dueDate: today });
+    const paid = await a.service.pay(current.id, '1', 'Efectivo', randomUUID());
+    assert.equal(paid.fecha, today);
+    const reopened = setup({ disk: a.disk, page, seed: false });
+    assert.equal(reopened.core.state.pagosVenta.length, 1);
+    assert.equal(reopened.core.state.pagosVenta[0].id, paid.id);
+  });
+}
 async function adjustment(a, d, overrides = {}) {
   return a.service.saveDraft(
     input({

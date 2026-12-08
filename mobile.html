@@ -500,8 +500,8 @@
           <span style="font-size: 1.25rem;">⇋</span>
           <span>Movs</span>
         </button>
-        <button class="nav-center-action-btn" onclick="mobileApp.openQuickActionMenu('PERSONAL')" title="Registrar movimiento personal">
-          +
+        <button class="nav-center-action-btn" onclick="mobileApp.openQuickActionMenu('PERSONAL')" aria-label="Más opciones personales" title="Más opciones personales">
+          <span aria-hidden="true">+</span><span>Más</span>
         </button>
         <button class="nav-btn" data-tab="plan" onclick="mobileApp.switchTab('plan')">
           <span style="font-size: 1.25rem;">🎯</span>
@@ -516,9 +516,9 @@
       <nav class="bottom-nav-bar bottom-nav-business" id="mobileBusinessNav" style="display: none;">
         <button class="nav-btn" data-business-tab="negocio" onclick="mobileApp.switchBusinessTab('negocio')"><span style="font-size:1.25rem">🏢</span><span>Inicio</span></button>
         <button class="nav-btn" data-business-tab="inventario" onclick="mobileApp.switchBusinessTab('inventario')"><span style="font-size:1.25rem">📦</span><span>Inventario</span></button>
+        <button class="nav-center-action-btn" onclick="mobileApp.openQuickActionMenu('EMPRESARIAL')" aria-label="Más opciones del negocio" aria-haspopup="dialog" aria-controls="mobileBusinessOptions"><span aria-hidden="true">+</span><span>Más</span></button>
         <button class="nav-btn" data-business-tab="ventas" onclick="mobileApp.switchBusinessTab('ventas')"><span style="font-size:1.25rem">🧾</span><span>Ventas</span></button>
         <button class="nav-btn" data-business-tab="informes" data-business-icon="products" onclick="mobileApp.switchBusinessTab('informes')"><span style="font-size:1.25rem" aria-hidden="true">📊</span><span>Informes</span></button>
-        <button class="nav-btn" data-business-tab="gestion" onclick="mobileApp.switchBusinessTab('gestion')"><span style="font-size:1.25rem">🗂️</span><span>Gestión</span></button>
       </nav>
 
       <div class="business-options-backdrop hidden" id="mobileBusinessOptions" onclick="if (event.target === this) mobileApp.closeQuickActionMenu()">
@@ -809,12 +809,14 @@
   <script src="src/domains/personal/personalCommands.js"></script>
   <script src="src/storage/personalRepository.js"></script>
   <script src="src/domains/personal/planningDomain.js"></script>
+  <script src="src/domains/user/navigationDomain.js"></script>
   <script src="src/services/stateNormalizer.js"></script>
   <script src="src/services/finanzasCore.js?v=20261123-5"></script>
   <script src="src/utils/shared.js?v=20261103-6"></script>
   <script src="src/ui/shared/personalExperience.js"></script>
   <script src="src/ui/shared/accessibleDialogs.js"></script>
   <script src="src/ui/shared/formOperations.js"></script>
+  <script src="src/ui/shared/navigationMemory.js"></script>
   <script src="src/ui/shared/visualPalette.js"></script>
   <script src="src/utils/businessNumbers.js?v=20261125-2"></script>
   <script src="src/ui/shared/moneyInputs.js"></script>

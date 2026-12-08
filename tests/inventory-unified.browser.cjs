@@ -33,6 +33,7 @@ async function inventory(page, mobile) {
     ? '#mobileBusinessNav [data-business-tab="inventario"]'
     : '#navEmpresarial [data-view="negocio-inventario"]';
   await page.locator(nav).click();
+  await page.evaluate(() => Finanzas._navigationTail);
   return page.locator('[data-business-section="inventory"]');
 }
 async function reports(page, mobile) {
@@ -40,7 +41,9 @@ async function reports(page, mobile) {
     ? '#mobileBusinessNav [data-business-tab="informes"]'
     : '#navEmpresarial [data-view="negocio-informes"]';
   await page.locator(nav).click();
+  await page.evaluate(() => Finanzas._navigationTail);
   await page.locator('[data-report-tab="purchases"]').click();
+  await page.evaluate(() => Finanzas._navigationTail);
   return page.locator('[data-report-panel="purchases"]');
 }
 async function flow(page, mobile, label) {

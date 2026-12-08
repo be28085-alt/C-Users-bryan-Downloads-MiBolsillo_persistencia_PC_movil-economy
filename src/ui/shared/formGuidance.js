@@ -142,7 +142,7 @@
       // La navegación se resalta por selección, no por el texto «Registrar».
       if (
         button.matches(
-          '.nav-item-btn, .nav-btn, [data-responsive-view], [data-bm="navigate"], [data-bm="tab"], [data-bm="recipe-tab"], [data-report-tab]',
+          '.nav-item-btn, .nav-btn, .nav-center-action-btn, [data-responsive-view], [data-bm="navigate"], [data-bm="tab"], [data-bm="recipe-tab"], [data-report-tab]',
         ) ||
         button.closest('#responsiveBottomNav, #responsiveMenu, .bm-mobile-sections')
       ) {

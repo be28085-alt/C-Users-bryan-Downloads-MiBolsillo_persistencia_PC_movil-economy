@@ -51,6 +51,46 @@ async function fixture(t, options = {}) {
     },
   };
 }
+
+test('API rechaza pagos y anulaciones cronológicamente manipulados sin escribir', async (t) => {
+  const { app } = require('./helpers/browser-core.cjs');
+  const f = await fixture(t);
+  const initial = await f.read();
+  const a = app('desktop.html', { disk: new Map([['FINANZAS_ETAPA_DATA_V2', initial.raw]]) });
+  await a.core.setModuloActivo('EMPRESARIAL');
+  const run = async (action, data) =>
+    (await a.core.getBusinessService().execute(action, data)).record;
+  const p = await run('saveProduct', { nombre: 'Producto ficticio', stock: 5, precioVenta: 30 });
+  const c = await run('saveCustomer', { nombre: 'Cliente ficticio', cedula: '123456' });
+  const v = await run('sale', {
+    clienteId: c.id,
+    fecha: '2026-12-07',
+    tipoPago: 'CREDITO',
+    detalles: [{ productoId: p.id, cantidad: 1, precioUnitario: 30 }],
+  });
+  await run('paySale', { ventaId: v.id, monto: 1, fecha: '2026-12-07' });
+  const seed = JSON.parse(initial.raw);
+  seed.data = a.core.state;
+  seed.revision = 'cronologia-valida';
+  assert.equal(
+    (await f.write('POST', { expectedRaw: initial.raw, raw: JSON.stringify(seed) })).status,
+    200,
+  );
+  const confirmed = await f.read();
+  for (const target of ['payment', 'cancellation']) {
+    const changed = JSON.parse(confirmed.raw);
+    changed.revision = 'cronologia-invalida-' + target;
+    if (target === 'payment') changed.data.pagosVenta[0].fecha = '2026-01-01';
+    else changed.data.ventas[0].anulacion = { motivo: 'Ensayo', fecha: '2026-01-01' };
+    const response = await f.write('POST', {
+      expectedRaw: confirmed.raw,
+      raw: JSON.stringify(changed),
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /anterior/);
+    assert.equal((await f.read()).raw, confirmed.raw);
+  }
+});
 test('API rechaza importes, fechas, campos y referencias inválidos sin cambiar SQLite', async (t) => {
   const f = await fixture(t),
     before = await f.read();

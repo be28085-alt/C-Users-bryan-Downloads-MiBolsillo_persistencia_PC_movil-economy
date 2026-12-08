@@ -47,6 +47,8 @@ let server, browser;
     window.__responsiveMarker = crypto.randomUUID();
   });
   const marker = await frame.evaluate(() => window.__responsiveMarker);
+  assert.equal(await frame.locator('.app-save-status:visible').count(), 0);
+  assert.equal(await frame.locator('[data-personal-guide] p').count(), 0);
   assert.equal(
     await frame
       .locator('a[href*="mobile.html"],a[href*="desktop.html"],.top-notice-bar,.mobile-top-notice')
@@ -105,6 +107,23 @@ let server, browser;
           }));
       });
       assert.deepEqual(overflow, [], `${view} has reachable controls at ${width}px`);
+      if (view === 'movimientos' || view === 'informes') {
+        const range = frame.locator('[data-personal-range] button:visible');
+        const heights = await range.evaluateAll((buttons) =>
+          buttons.map((button) => button.getBoundingClientRect().height),
+        );
+        assert.ok(heights.every((height) => height >= 44 && height <= 64));
+      }
+      if (width < 800) {
+        const center = await frame
+          .locator('#responsiveBottomNav [aria-label="Más secciones"]')
+          .boundingBox();
+        assert.ok(Math.abs(center.x + center.width / 2 - width / 2) < 2);
+        const heading = await frame
+          .locator('.pc-view.active > .view-top-banner > .view-heading')
+          .boundingBox();
+        if (heading) assert.ok(heading.height <= 1, 'Sin título visual repetido en celular');
+      }
       if (view === 'perfil') {
         assert.equal(
           await frame.getByText('Gestión y respaldo de datos', { exact: true }).count(),
@@ -206,6 +225,7 @@ let server, browser;
   });
   await frame.locator('#responsiveBottomNav [aria-label="Más secciones"]').click();
   await frame.locator('#responsiveMenu [data-responsive-view="metas"]').click();
+  await frame.locator('#view-metas.active').waitFor();
   assert.equal(await frame.locator('#view-metas').isVisible(), true);
   await page.setViewportSize({ width: 1366, height: 950 });
   assert.equal(await frame.locator('#view-metas').isVisible(), true);
@@ -253,6 +273,8 @@ let server, browser;
   await directMobile.setViewportSize({ width: 390, height: 844 });
   await directMobile.goto(origin + '/mobile.html');
   await directMobile.waitForFunction(() => window.mobileApp && window.Finanzas);
+  // La misma cuenta restaura Inventario: esta comprobación abre Inicio explícitamente.
+  await directMobile.evaluate(() => mobileApp.setModulo('PERSONAL', 'inicio'));
   assert.equal(
     await directMobile
       .locator('a[href*="mobile.html"],a[href*="desktop.html"],.top-notice-bar,.mobile-top-notice')
@@ -292,6 +314,7 @@ let server, browser;
     animations: 'disabled',
   });
   await directMobile.evaluate(() => mobileApp.closeModalRegistrar());
+  assert.equal(await directMobile.locator('.app-save-status:visible').count(), 0);
   for (const width of [320, 390, 768, 1024, 1366]) {
     await directMobile.setViewportSize({ width, height: 950 });
     for (const tab of ['inicio', 'movimientos', 'plan', 'informes', 'perfil']) {
@@ -327,6 +350,12 @@ let server, browser;
           .map((element) => ({ id: element.id, text: element.textContent.trim().slice(0, 50) })),
       );
       assert.deepEqual(clipped, [], `mobile ${tab} controls at ${width}px`);
+      if (tab === 'movimientos' || tab === 'informes') {
+        const heights = await directMobile
+          .locator('[data-personal-range] button:visible')
+          .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+        assert.ok(heights.every((height) => height >= 44 && height <= 64));
+      }
       if (tab === 'perfil') {
         assert.equal(
           await directMobile

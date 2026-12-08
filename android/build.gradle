@@ -27,3 +27,12 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// Vista previa local: reaplica el centrado antes de iniciar el AVD de esta laptop.
+// No se ejecuta al compilar/publicar ni instala o reemplaza datos de la aplicación.
+tasks.register('previewCentered', Exec) {
+    group = 'MiBolsillo'
+    description = 'Abre MiBolsillo en el emulador centrado de pruebas'
+    workingDir rootProject.projectDir.parentFile
+    commandLine 'node', 'scripts/start-android-centered.cjs'
+}

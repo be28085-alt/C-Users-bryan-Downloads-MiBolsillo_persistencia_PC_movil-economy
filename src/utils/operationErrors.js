@@ -11,6 +11,8 @@
       'Los datos cambiaron en otra operación. Revisa el estado confirmado antes de reintentar.',
     validation: 'Los datos fueron rechazados. Revisa los campos del formulario.',
     persistence: 'No se confirmó el guardado. Conserva el formulario y reintenta.',
+    'rate-limit':
+      'Demasiadas solicitudes. Espera un minuto antes de reintentar. Conserva el formulario.',
     pending: 'La operación está pendiente de confirmación. Reintenta desde el mismo formulario.',
   };
   function create(code, { status, message, ambiguous = false } = {}) {

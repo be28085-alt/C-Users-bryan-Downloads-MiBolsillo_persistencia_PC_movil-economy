@@ -184,6 +184,9 @@
     function cancelProduction(state, data) {
       const batch = find(state, 'producciones', data.id);
       if (batch.estado === 'ANULADA') return result('producciones', batch);
+      if (date(data.fecha) < batch.fecha) {
+        throw new Error('La anulación no puede ser anterior al documento.');
+      }
       if (batch.productionCostVersion !== 1) {
         throw new Error('El lote histórico requiere conciliación antes de revertirse.');
       }

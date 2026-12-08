@@ -50,6 +50,8 @@
     function render() {
       const status = storage.getPersistenceStatus();
       for (const indicator of indicators) {
+        // El estado normal no ocupa espacio; guardado pendiente y errores siguen visibles.
+        indicator.hidden = status.ok && status.status !== 'saving';
         indicator.dataset.status =
           !status.ok && status.status !== 'saving' ? 'error' : status.status;
         indicator.textContent =

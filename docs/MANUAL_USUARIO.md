@@ -15,6 +15,10 @@ La base de datos de esta instalación local no se sincroniza con la nube ni con 
 
 ## 2. Navegación básica
 
+La aplicación recuerda por cuenta el espacio y la última sección abierta. Si cierras estando en **Mi Negocio → Inventario**, al volver a entrar continúas allí. También conserva las pestañas de Gestión/Receta e Informes y las secciones personales, como Movimientos, Metas o Deudas. En PC y móvil abre la vista equivalente disponible. No se guardan los formularios sin enviar como parte de esta preferencia.
+
+El cambio de pantalla espera la confirmación del almacenamiento. Si falla, se conserva la pantalla anterior y aparece un aviso para reintentar. Si tienes varias pestañas, la última navegación confirmada determina dónde abrirá una nueva ventana; las ventanas que ya están abiertas conservan su pantalla. Los accesos con `?modulo=PERSONAL` o `?modulo=EMPRESARIAL` eligen ese espacio una vez y después se respeta tu navegación más reciente.
+
 La aplicación tiene dos espacios independientes:
 
 - **Personal**: organiza ingresos, gastos, presupuesto, metas y deudas personales.

@@ -60,14 +60,19 @@ async function nav(page, section, mobile) {
         await page.locator(`#responsiveMenu [data-responsive-view="${route}"]`).click();
       }
     }
-  } else if (section === 'movements') {
-    await page.locator('#mobileBusinessOptionsToggle').click();
-    await page.locator('[data-quick-action="business-movements"]').click();
+  } else if (section === 'movements' || section === 'management') {
+    await page.locator('#mobileBusinessNav [aria-label="Más opciones del negocio"]').click();
+    await page
+      .locator(
+        `[data-quick-action="business-${section === 'management' ? 'management' : 'movements'}"]`,
+      )
+      .click();
   } else if (['purchases', 'products', 'cash', 'expenses'].includes(section)) {
     await page
       .locator('.business-panel.active .bm-mobile-sections [data-section="' + section + '"]')
       .click();
   } else await page.locator(`#mobileBusinessNav [data-business-tab="${route}"]`).click();
+  await page.evaluate(() => Finanzas._navigationTail);
   return page.locator(
     section === 'reports' ? '[data-business-report]' : `[data-business-section="${section}"]`,
   );
@@ -590,6 +595,7 @@ async function seed(page) {
         if (mobile || width >= 768) {
           assert.ok((await avatar.innerText()).trim());
           await avatar.click();
+          await page.locator('#view-perfil.active').waitFor();
           assert.equal(
             await page.locator('#view-perfil').evaluate((el) => el.classList.contains('active')),
             true,

@@ -5,13 +5,15 @@ input:focus::placeholder, textarea:focus::placeholder { color: transparent !impo
 .app-card-link { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .app-profile-button { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 0; background: transparent; }
 .app-save-status { display: block; margin: 8px 0; font: 500 .8125rem/1.5 system-ui; color: var(--app-text-body, #24576b); overflow-wrap: anywhere; }
+.app-save-status[hidden] { display: none; }
 .app-save-status[data-status="error"] { color: #86212a; }
 .pc-top-header + .app-save-status { padding: 0 28px; }
 .app-menu-heading { margin: 16px 12px 6px; color: var(--app-text-body, #24576b); font-size: .75rem; font-weight: 700; }
-.app-onboarding { margin: 0 0 20px; padding: 16px; background: var(--app-surface-muted, #edf5f3); border: 1px solid var(--border-card, #cfe2dc); border-radius: 12px; }
-.app-onboarding p { margin: 8px 0 12px; line-height: 1.5; }
-.app-onboarding-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.app-onboarding { margin: 0 0 16px; padding: 12px; background: var(--app-surface-muted, #edf5f3); border: 1px solid var(--border-card, #cfe2dc); border-radius: 12px; }
+.app-onboarding-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) 44px; gap: 8px; }
 .app-onboarding button { min-height: 44px; padding: 8px 12px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.app-onboarding [data-start="dismiss"] { padding: 8px; }
+@media(max-width:479px) { .app-onboarding-actions { grid-template-columns: repeat(2,minmax(0,1fr)); } .app-onboarding button { padding: 8px; font-size: .8125rem; } }
 .app-balance-explanation { font-size: .8125rem; line-height: 1.5; margin: 12px 0; }
 button.app-add-action {
   background: var(--app-primary) !important;

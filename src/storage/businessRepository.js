@@ -44,7 +44,10 @@
           throw new Error('Resuelva el aviso de persistencia antes de guardar.');
         }
         if (!(await storage.refreshFromBackend({ recover: true }))) {
-          throw new Error('No se pudo actualizar SQLite. Conserva el formulario y reintenta.');
+          throw new Error(
+            storage.getPersistenceStatus().message ||
+              'No se pudo actualizar SQLite. Conserva el formulario y reintenta.',
+          );
         }
         if (
           pending &&

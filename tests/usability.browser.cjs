@@ -113,8 +113,12 @@ let server, browser;
         ['personal-saving', '#modalMobileNuevaMeta'],
         ['personal-debt', '#modalMobileNuevaDeuda'],
       ]) {
-        await app.locator('.nav-center-action-btn').click();
+        await app.locator('#mobilePersonalNav .nav-center-action-btn').click();
         await app.locator('[data-quick-action="' + action + '"]').click();
+        await app.waitForFunction(
+          (selector) => !document.querySelector(selector).classList.contains('hidden'),
+          target,
+        );
         assert.equal(
           await app.locator(target).evaluate((element) => !element.classList.contains('hidden')),
           true,

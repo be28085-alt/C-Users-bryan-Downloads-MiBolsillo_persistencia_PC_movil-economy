@@ -619,11 +619,22 @@
       sale.adjustmentDocumentIds ||= [];
       sale.adjustmentDocumentIds.push(doc.id);
     }
+    /**
+     * Registra un cobro con fecha local de hoy y confirma pago, saldo y auditoría juntos.
+     * Este contrato no representa anticipos de documentos con emisión futura.
+     * @returns {Promise<object>} Pago publicado tras confirmar la escritura.
+     * @throws {Error} Si la fecha, el importe, el estado o la persistencia no permiten cobrar.
+     */
     async pay(id, value, method, key) {
       return this.transaction(key, { action: 'payment', id, value, method }, (state, f) => {
         const doc = find(state, id);
         if (doc.kind !== 'INVOICE' || doc.status !== 'VALIDADA_INTERNA') {
           throw new Error('Solo puede cobrar facturas validadas internamente.');
+        }
+        const paymentDate = today();
+        // Este recorrido registra cobros, no anticipos de facturas aún no emitidas.
+        if (paymentDate < doc.date) {
+          throw new Error('No puedes registrar un cobro anterior a la fecha de emisión.');
         }
         if (!['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].includes(method)) {
           throw new Error('Medio de pago inválido.');
@@ -649,7 +660,7 @@
           clienteId: sale.clienteId,
           clienteNombre: doc.customer.name,
           monto: legacy(v),
-          fecha: today(),
+          fecha: paymentDate,
           metodoPago: method,
           notas: 'Cobro de factura simulada',
         };

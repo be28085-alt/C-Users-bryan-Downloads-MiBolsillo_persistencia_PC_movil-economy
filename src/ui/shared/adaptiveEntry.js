@@ -32,9 +32,8 @@
           loading = true;
           shell.setAttribute('aria-busy', 'true');
           const url = new URL('desktop.html', location.href);
-          if (new URLSearchParams(location.search).get('modulo') === 'EMPRESARIAL') {
-            url.searchParams.set('modulo', 'EMPRESARIAL');
-          }
+          const module = new URLSearchParams(location.search).get('modulo')?.toUpperCase();
+          if (['PERSONAL', 'EMPRESARIAL'].includes(module)) url.searchParams.set('modulo', module);
           shell.src = url.href;
         }
         return shell;
@@ -119,7 +118,7 @@
     const current = sources.find((button) => button.classList.contains('active'))?.dataset.view;
     const routes = business
       ? ['negocio-dashboard', 'negocio-inventario', 'negocio-ventas', 'negocio-informes']
-      : ['inicio', 'movimientos', 'registrar', 'plan'];
+      : ['inicio', 'movimientos', 'plan', 'informes'];
     const create = (source) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -146,11 +145,12 @@
     }
     const more = document.createElement('button');
     more.type = 'button';
-    more.innerHTML = '<span aria-hidden="true">☰</span><span>Más</span>';
-    more.className = routes.includes(current) ? '' : 'active';
+    more.innerHTML =
+      '<span class="responsive-more-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span>Más</span>';
+    more.className = 'responsive-more-action' + (routes.includes(current) ? '' : ' active');
     more.setAttribute('aria-label', 'Más secciones');
     more.addEventListener('click', () => menu.showModal());
-    nav.append(more);
+    nav.insertBefore(more, nav.children[2] || null);
     menuLinks.replaceChildren(...sources.map(create));
     for (const table of document.querySelectorAll('.pc-table')) {
       const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());

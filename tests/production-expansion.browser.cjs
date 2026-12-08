@@ -26,7 +26,9 @@ async function recipeSection(page, tab = 'recipes') {
   const entry = root.locator('[data-bm="tab"][data-tab="production"]');
   assert.equal((await entry.innerText()).trim(), 'Receta');
   await entry.click();
+  await page.evaluate(() => Finanzas._navigationTail);
   await root.locator(`[data-bm="recipe-tab"][data-tab="${tab}"]`).click();
+  await page.evaluate(() => Finanzas._navigationTail);
   return root;
 }
 async function read(context, origin) {

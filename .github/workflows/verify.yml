@@ -35,6 +35,7 @@ jobs:
           npm run test:accounts:browser
           npm run test:email:browser
           npm run test:personal:browser
+          npm run test:navigation:browser
           npm run test:planning:browser
           npm run test:browser
           node tests/usability.browser.cjs

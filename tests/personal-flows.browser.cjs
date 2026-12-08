@@ -357,6 +357,17 @@ async function data(context, origin) {
       (m) => (m ? mobileApp.setModulo('PERSONAL', 'plan') : pcApp.switchView('metas')),
       mobile,
     );
+    const afterNavigation = await data(context, origin);
+    // Navegar ahora confirma una preferencia; todos los demás datos deben permanecer idénticos.
+    const beforeFinancial = { ...saved },
+      afterFinancial = { ...afterNavigation };
+    delete beforeFinancial.navegacion;
+    delete afterFinancial.navegacion;
+    assert.deepEqual(afterFinancial, beforeFinancial);
+    assert.equal(afterNavigation.navegacion.modulo, 'PERSONAL');
+    assert.ok(
+      (mobile ? ['plan', 'metas', 'deudas'] : ['metas']).includes(afterNavigation.navegacion.vista),
+    );
     await page.screenshot({ path: path.join(output, mode + '-persisted.png') });
     assert.deepEqual(errors, []);
     await context.close();
@@ -378,7 +389,7 @@ async function data(context, origin) {
       ).status(),
       200,
     );
-    assert.deepEqual(await data(fresh, origin), saved);
+    assert.deepEqual(await data(fresh, origin), afterNavigation);
     await fresh.close();
     console.log(
       'PASS ' +

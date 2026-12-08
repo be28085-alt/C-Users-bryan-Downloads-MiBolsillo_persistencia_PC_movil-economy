@@ -130,6 +130,8 @@ El reintento incierto conserva clave, revisión y contenido. No se rebasa autom�
 
 ## Estado y sincronización
 
+La preferencia opcional `navegacion` conserva versión, módulo, vista canónica, pestaña y detalle de Receta dentro del mismo agregado por cuenta. `NavigationDomain` limita sus destinos y traduce las equivalencias; `NavigationMemory` aplica la presentación y delega la escritura a `FinanzasCore.guardarNavegacion`. La unidad de trabajo confirma módulo y destino juntos, bajo el bloqueo compartido. Las pantallas abiertas no siguen automáticamente la navegación de otra pestaña; una reapertura lee la última preferencia confirmada sin volver a escribirla. Las cuentas antiguas conservan `moduloActivo` como alternativa de lectura. No se persisten borradores de formularios.
+
 - **Datos persistidos:** SQLite del servidor, por sesión y `user_id`, es la autoridad del modo SQLite. `app_state` anterior es archivo legado sin asignación automática.
 - **Proyección de trabajo:** `Finanzas.state` contiene la representación confirmada que consultan las interfaces. Un comando prepara una copia; las unidades de trabajo no la publican si guardar falla.
 - **Transporte:** `FinanzasStorage` mantiene sobre/revisión esperada y pendientes; `SQLiteBackend` mantiene la caché de transporte y el comprobante incierto. No son cuentas nuevas ni almacenes independientes.

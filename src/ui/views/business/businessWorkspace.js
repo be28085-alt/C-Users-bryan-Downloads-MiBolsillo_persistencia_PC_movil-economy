@@ -339,7 +339,7 @@
       }
     });
   }
-  function navigate(section, tab = '') {
+  async function navigate(section, tab = '', recipeTab = undefined) {
     if (section === 'movements') {
       section = tab === 'cash' ? 'cash' : 'expenses';
       if (tab === 'cash') tab = '';
@@ -351,8 +351,15 @@
     }
     if (section === 'purchases') section = 'inventory';
     if (!Object.hasOwn(pcViews, section)) return;
-    if (typeof pcApp !== 'undefined') pcApp.switchView(pcViews[section]);
-    else if (window.mobileApp) window.mobileApp.switchBusinessTab(mobileViews[section]);
+    const options = {
+      ...(tab ? { pestana: tab } : {}),
+      ...(recipeTab ? { detalle: recipeTab } : {}),
+    };
+    const result =
+      typeof pcApp !== 'undefined'
+        ? await pcApp.switchView(pcViews[section], options)
+        : await window.mobileApp.switchBusinessTab(mobileViews[section], options);
+    if (result?.error) return result;
     const root = document.querySelector(`[data-business-section="${section}"]`);
     if (root) {
       if (tab) root.dataset.tab = tab;
@@ -1112,10 +1119,8 @@
         cancelProduction: 'production-history',
       }[ctx.kind];
       if (recipeDestination && ctx.originSection === 'management') {
-        document.querySelector('[data-business-section="management"]').dataset.recipeTab =
-          recipeDestination;
-        navigate('management', 'production');
-      } else if (destinations[ctx.kind]) navigate(...destinations[ctx.kind]);
+        await navigate('management', 'production', recipeDestination);
+      } else if (destinations[ctx.kind]) await navigate(...destinations[ctx.kind]);
       else renderAll();
       window.BusinessReportsView.render(window.Finanzas, window.Finanzas.getNegocioActivo());
       notice(out.message || 'Guardado y verificado en el almacenamiento local.');
@@ -1289,7 +1294,7 @@
         icon.innerHTML = window.BusinessWorkspaceScreens.icon(mobileIcons[b.dataset.businessTab]);
       }
     });
-    document.addEventListener('click', (event) => {
+    document.addEventListener('click', async (event) => {
       const b = event.target.closest('[data-bm]');
       if (!b || busy) return;
       const root = b.closest('[data-business-section]'),
@@ -1297,11 +1302,7 @@
       try {
         if (command === 'close') closeForm();
         else if (command === 'navigate') {
-          if (b.dataset.recipeTab) {
-            document.querySelector('[data-business-section="management"]').dataset.recipeTab =
-              b.dataset.recipeTab;
-          }
-          navigate(b.dataset.section, b.dataset.tab);
+          await navigate(b.dataset.section, b.dataset.tab, b.dataset.recipeTab);
         } else if (command === 'form') form(kind, id, collection);
         else if (command === 'detail') detail(collection, id);
         else if (command === 'archive' || command === 'cancel') form(command, id, collection);
@@ -1320,16 +1321,26 @@
         } else if (command === 'print') printRecord(collection, id);
         else if (command === 'download-sale') downloadSale(id);
         else if (command === 'recipe-tab') {
+          if ((await window.NavigationMemory.selectBusiness(root, b.dataset.tab, true))?.error) {
+            return;
+          }
           root.dataset.recipeTab = b.dataset.tab;
           root.dataset.query = '';
           root.dataset.filter = 'ALL';
           root.dataset.page = 1;
           renderRoot(root);
+          root
+            .querySelector(`[data-bm="recipe-tab"][data-tab="${b.dataset.tab}"]`)
+            ?.focus({ preventScroll: true });
         } else if (command === 'tab') {
+          if ((await window.NavigationMemory.selectBusiness(root, b.dataset.tab))?.error) return;
           root.dataset.tab = b.dataset.tab;
           root.dataset.query = '';
           root.dataset.page = 1;
           renderRoot(root);
+          root
+            .querySelector(`[data-bm="tab"][data-tab="${b.dataset.tab}"]`)
+            ?.focus({ preventScroll: true });
         } else if (command === 'page') {
           root.dataset.page = b.dataset.page;
           renderRoot(root);
@@ -1431,9 +1442,10 @@
       .join('')}${button('Alertas y vencimientos', 'alerts')}</div>`;
     if (!dialog.open) dialog.showModal();
   }
-  function search(section, query) {
+  async function search(section, query) {
     if (section === 'movements') section = 'expenses';
-    navigate(section);
+    const result = await navigate(section);
+    if (result?.error) return result;
     const root = document.querySelector(`[data-business-section="${section}"]`);
     if (root) {
       root.dataset.query = query;

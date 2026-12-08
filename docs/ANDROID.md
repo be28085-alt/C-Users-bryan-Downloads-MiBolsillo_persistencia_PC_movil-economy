@@ -1,6 +1,6 @@
 # MiBolsillo para Android y Google Play
 
-Actualizado: 3 de diciembre de 2026. **El primer objetivo todavía NO está cumplido:** falta verificar registro, login y guardado en un Android instalado contra una API HTTPS accesible por Internet. No se dispone de URL/hosting confirmado, Java/SDK ni teléfono en esta sesión. No se publicó ni migró información real.
+Actualizado: 6 de diciembre de 2026. La APK de depuración ya se compiló, instaló y verificó en el emulador de Android Studio (Android 17/API 37), conectada a una API HTTPS real temporal y SQLite aislado del servidor. Registro, actualización sin desinstalar, cierre forzado, reapertura, sesión y última pantalla correctos. Se reanudó la misma base ficticia al reiniciar el entorno; el cambio de dominio HTTPS requirió iniciar sesión una vez. La prueba en un teléfono físico y el correo transaccional de este entorno siguen pendientes. Java 21 portable, SDK y Gradle están disponibles para la compilación. El entorno de pruebas depende del PC encendido; no sustituye el hosting permanente. No se publicaron ni migraron finanzas reales. Ver la evidencia actual en [ANDROID_VALIDACION.md](ANDROID_VALIDACION.md).
 
 ## Diagnóstico y arquitectura inicial
 
@@ -28,6 +28,8 @@ Para trasladar una instalación local, conservar la base original, tomar primero
 
 ## PowerShell: preparar y compilar
 
+Para abrir la instalación de pruebas centrada en la laptop actual, selecciona **MiBolsillo centrado** en el selector de ejecución de Android Studio y pulsa ▶. La configuración compartida ejecuta la tarea Gradle `previewCentered`; también está disponible `npm run android:preview` desde la raíz. El iniciador usa Node y ADB del SDK configurado, reaplica posición y escala antes de arrancar `Medium_Phone_API_37.0` y abre la APK ya instalada. No compila ni instala actualizaciones. El servidor HTTPS temporal debe seguir encendido. Las medidas se verificaron en esta laptop de 1920 × 1080 con escala de Windows de 125 %; están concentradas en `scripts/start-android-centered.cjs`. Si el emulador ya está abierto, se reutiliza su ventana.
+
 Instalar Android Studio, JDK compatible con Capacitor 8/Gradle y SDK 36. Desde la raíz del repositorio, usando la URL real proporcionada por el responsable del servicio:
 
 ```powershell
@@ -41,15 +43,18 @@ npm run android:open
 Si Java/SDK no están en PATH, ajustar las rutas de la instalación propia:
 
 ```powershell
-$env:JAVA_HOME = Read-Host 'Ruta del JDK instalado (ejemplo: carpeta jbr de Android Studio)'
+$env:JAVA_HOME = Read-Host 'Ruta de Java 21 (en esta entrega se preparó Temurin portable dentro de tmp/android-tools/java)'
 $env:ANDROID_HOME = Read-Host 'Ruta del SDK Android instalado'
+$env:ANDROID_USER_HOME = Join-Path (Get-Location) 'private/android-test-user'
 $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 .\android\gradlew.bat -p android assembleDebug
 adb devices
 adb install -r .\android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
-APK esperado si compila: `android/app/build/outputs/apk/debug/app-debug.apk`. No se generó en esta sesión: Gradle se detuvo por falta de Java/JAVA_HOME. Ninguna prueba de Chromium acredita Android WebView.
+APK generada y verificada: `android/app/build/outputs/apk/debug/app-debug.apk`, también disponible en `dist/apk/MiBolsillo-pruebas-20261205.apk`. Conservar `private/android-test-user/debug.keystore` para las actualizaciones de esta misma APK de pruebas; no versionarla ni usarla como clave de publicación. Ya está instalada y probada en Android WebView del emulador; la prueba adicional en teléfono físico requiere habilitar ADB o instalar el archivo manualmente.
+
+La instalación actual del emulador usa la clave de depuración habitual de Android Studio (`.android/debug.keystore` de la carpeta del usuario). Su actualización compatible y verificada del 6 de diciembre es `dist/apk/MiBolsillo-pruebas-20261206-studio.apk`. La firma de esta instalación difiere de la APK CLI del día anterior: conservar la clave correspondiente y verificar el certificado antes de actualizar; no desinstalar para resolver una diferencia de firma. Reiniciar un túnel temporal cambia el origen y requiere volver a empaquetar la APK con la nueva URL.
 
 ## Aceptación obligatoria en dispositivo e Internet
 
@@ -83,5 +88,7 @@ Pendientes de tienda: nombre/identificador definitivos, iconos y lanzamiento pro
 - [Firma de apps](https://developer.android.com/studio/publish/app-signing)
 
 ## Evidencia de esta entrega
+
+Actualización de pruebas del 7 de diciembre de 2026: `dist/apk/MiBolsillo-corregido-20261207.apk`, firmada con la clave de depuración de Android Studio para conservar compatibilidad con la instalación anterior. Incluye correcciones de cronología y espera HTTP 429 y un origen HTTPS temporal renovado. Está compilada y verificada, pendiente de instalar y repetir en Android. El iniciador centrado abre la APK instalada y no instala esta actualización por sí mismo.
 
 Ver [ANDROID_VALIDACION.md](ANDROID_VALIDACION.md) para ejecuciones, resultados, limitaciones y pruebas pendientes.

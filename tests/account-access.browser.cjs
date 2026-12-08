@@ -136,6 +136,9 @@ async function state(context, origin) {
     assert.equal((await state(context, origin)).movimientos[0].id, id);
 
     // Edit through the real existing-history action and shared editor.
+    await app.locator('#view-movimientos.active').waitFor();
+    assert.equal(await app.evaluate(() => pcApp.currentView), 'movimientos');
+    await app.evaluate(() => pcApp.switchView('inicio'));
     await app.locator('#view-inicio [data-edit-movement]').first().click();
     const editor = app.locator('#personal-movement-editor[open]');
     await editor.locator('[name="concepto"]').fill('Movimiento editado ' + width);

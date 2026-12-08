@@ -76,18 +76,11 @@ class MobileApp {
       .getElementById('mobSelectCategoria')
       ?.addEventListener('change', () => this.updateLiveImpact());
 
-    // Abre el módulo solicitado por el acceso directo; de forma predeterminada
-    // inicia en "Mi dinero", independientemente del último módulo utilizado.
-    const requestedModule = new URLSearchParams(window.location.search).get('modulo');
-    const openBusiness = requestedModule && requestedModule.toUpperCase() === 'EMPRESARIAL';
-    this.currentModule = openBusiness ? 'EMPRESARIAL' : 'PERSONAL';
-    this.currentTab = openBusiness ? 'negocio' : 'inicio';
-    this.actualizarModuloVisual(this.currentModule);
-    this.renderNavigationState();
-    await this.switchTab(this.currentTab);
-
-    // Renderizar estado inicial
+    // Preparar los modelos y el contexto del negocio antes de aplicar su pestaña guardada.
     this.renderAll();
+    const initial = window.NavigationMemory.initial();
+    await this.openNavigation(initial.route, { restore: initial.restore });
+
     this.updateLiveImpact();
   }
 
@@ -148,14 +141,16 @@ class MobileApp {
   // ==========================================================================
   async setModulo(modulo, targetView = null) {
     const nextModulo = modulo === 'EMPRESARIAL' ? 'EMPRESARIAL' : 'PERSONAL';
-    const result = await Finanzas.setModuloActivo(nextModulo);
-    if (result?.error) {
-      this.mostrarToast(result.error);
-      return result;
+    if (nextModulo === 'EMPRESARIAL') {
+      return this.switchBusinessTab(
+        window.NavigationDomain.views[targetView]?.business || targetView || 'negocio',
+      );
     }
-    this.currentModule = nextModulo;
-    this.actualizarModuloVisual(nextModulo);
-    return this.switchTab(targetView || (nextModulo === 'EMPRESARIAL' ? 'negocio' : 'inicio'));
+    return this.switchTab(
+      targetView || (nextModulo === 'EMPRESARIAL' ? 'negocio' : 'inicio'),
+      null,
+      { modulo: nextModulo, businessTab: 'negocio' },
+    );
   }
 
   actualizarModuloVisual(modulo) {
@@ -181,144 +176,99 @@ class MobileApp {
     }
   }
 
-  async switchTab(tabId, subtab = null) {
-    const requested =
-      tabId === 'negocio'
-        ? 'EMPRESARIAL'
-        : ['inicio', 'movimientos', 'plan', 'informes'].includes(tabId)
-          ? 'PERSONAL'
-          : this.currentModule;
-    const result = await Finanzas.setModuloActivo(requested);
-    if (result?.error) {
-      this.mostrarToast(result.error);
-      return result;
-    }
-    this.currentTab = tabId;
-
-    document.querySelectorAll('.screen-view').forEach((view) => {
-      view.classList.remove('active');
-    });
-
-    const targetView = document.getElementById(`view-${tabId}`);
-    if (targetView) targetView.classList.add('active');
-
+  async switchTab(tabId, subtab = null, options = {}) {
+    const module = options.modulo || this.currentModule;
+    let view = tabId;
     if (tabId === 'negocio') {
-      this.currentModule = 'EMPRESARIAL';
-      this.currentBusinessTab =
-        this.currentBusinessTab === 'perfil' ? 'negocio' : this.currentBusinessTab || 'negocio';
-      this.actualizarModuloVisual('EMPRESARIAL');
-      if (Finanzas && typeof Finanzas.setModuloActivo === 'function') {
-        await Finanzas.setModuloActivo('EMPRESARIAL');
-      }
-      document.querySelectorAll('.business-panel').forEach((panel) => {
-        panel.classList.toggle('active', panel.dataset.businessPanel === this.currentBusinessTab);
-      });
-    } else if (['inicio', 'movimientos', 'plan', 'informes'].includes(tabId)) {
-      this.currentModule = 'PERSONAL';
-      this.actualizarModuloVisual('PERSONAL');
-      if (Finanzas && typeof Finanzas.setModuloActivo === 'function') {
-        await Finanzas.setModuloActivo('PERSONAL');
-      }
-    } else if (tabId === 'perfil') {
-      if (this.currentModule === 'EMPRESARIAL') {
-        this.currentBusinessTab = 'perfil';
-      } else {
-        this.currentModule = 'PERSONAL';
-        this.actualizarModuloVisual('PERSONAL');
-        if (Finanzas && typeof Finanzas.setModuloActivo === 'function') {
-          await Finanzas.setModuloActivo('PERSONAL');
-        }
-      }
+      const business =
+        options.businessTab ||
+        (this.currentBusinessTab === 'perfil' ? 'negocio' : this.currentBusinessTab);
+      view =
+        Object.keys(window.NavigationDomain.views).find(
+          (key) => window.NavigationDomain.views[key].business === business,
+        ) || 'negocio-dashboard';
+    } else if (tabId === 'plan') {
+      view =
+        { presupuestos: 'plan', metas: 'metas', deudas: 'deudas' }[
+          subtab || this.currentPlanSubtab
+        ] || 'plan';
     }
+    return this.openNavigation(window.NavigationMemory.destination(view, module, options), options);
+  }
 
+  /** Restaura el destino equivalente móvil; una navegación nueva espera la confirmación del servidor. */
+  async openNavigation(route, { restore = false } = {}) {
+    if (!restore) {
+      const result = await window.NavigationMemory.save(route);
+      if (result?.error) return result;
+    }
+    window.NavigationMemory.apply(route);
+    const metadata = window.NavigationDomain.views[route.vista];
+    this.currentModule = route.modulo;
+    this.currentTab = metadata.business ? 'negocio' : metadata.mobile;
+    if (metadata.business) this.currentBusinessTab = metadata.business;
+    else if (this.currentTab === 'perfil' && route.modulo === 'EMPRESARIAL') {
+      this.currentBusinessTab = 'perfil';
+    }
+    this.actualizarModuloVisual(route.modulo);
+    document.querySelectorAll('.screen-view').forEach((view) => {
+      view.classList.toggle('active', view.id === 'view-' + this.currentTab);
+    });
+    document.querySelectorAll('.business-panel').forEach((panel) => {
+      panel.classList.toggle('active', panel.dataset.businessPanel === this.currentBusinessTab);
+    });
     this.renderNavigationState();
-
-    if (tabId === 'plan' && subtab) {
-      this.switchPlanSubtab(subtab);
-    }
-
-    if (tabId === 'informes') {
-      setTimeout(() => this.renderizarGraficoInformes(), 50);
-    }
-
+    if (metadata.plan) await this.switchPlanSubtab(metadata.plan, { restore: true });
+    this.renderAll();
+    if (this.currentTab === 'informes') setTimeout(() => this.renderizarGraficoInformes(), 50);
     const container = document.getElementById('mobileScreensContainer');
     if (container) container.scrollTop = 0;
+    return { ok: true };
   }
 
   renderNavigationState() {
-    const module = this.currentModule || 'PERSONAL';
-    const isBusiness = module === 'EMPRESARIAL';
+    const isBusiness = this.currentModule === 'EMPRESARIAL';
     const personalNav = document.getElementById('mobilePersonalNav');
     const businessNav = document.getElementById('mobileBusinessNav');
-
     if (personalNav) personalNav.style.display = isBusiness ? 'none' : 'flex';
     if (businessNav) businessNav.style.display = isBusiness ? 'flex' : 'none';
-
-    document.querySelectorAll('.nav-btn').forEach((btn) => {
-      const key = btn.getAttribute('data-tab');
-      const businessKey = btn.getAttribute('data-business-tab');
-      const isActive = isBusiness
-        ? businessKey && businessKey === this.currentBusinessTab
-        : key && key === this.currentTab;
-      btn.classList.toggle('active', !!isActive);
+    document.querySelectorAll('.nav-btn').forEach((button) => {
+      const active = isBusiness
+        ? button.dataset.businessTab === this.currentBusinessTab
+        : button.dataset.tab === this.currentTab;
+      button.classList.toggle('active', active);
     });
   }
 
-  async switchBusinessTab(tabId) {
+  async switchBusinessTab(tabId, options = {}) {
     if (tabId === 'movimientos') tabId = 'gastos';
-    const supplierDirectory = tabId === 'proveedores';
-    if (supplierDirectory) tabId = 'informes';
     if (tabId === 'compras') tabId = 'inventario';
-    const result = await Finanzas.setModuloActivo('EMPRESARIAL');
-    if (result?.error) {
-      this.mostrarToast(result.error);
-      return result;
+    if (tabId === 'proveedores') {
+      tabId = 'informes';
+      options = { ...options, pestana: 'purchases' };
     }
-    if (tabId === 'perfil') {
-      this.currentModule = 'EMPRESARIAL';
-      this.currentBusinessTab = 'perfil';
-      this.currentTab = 'perfil';
-      if (Finanzas && typeof Finanzas.setModuloActivo === 'function') {
-        await Finanzas.setModuloActivo('EMPRESARIAL');
-      }
-      this.actualizarModuloVisual('EMPRESARIAL');
-      document.querySelectorAll('.screen-view').forEach((view) => view.classList.remove('active'));
-      document.getElementById('view-perfil')?.classList.add('active');
-      this.renderNavigationState();
-      this.renderPerfil();
-      const container = document.getElementById('mobileScreensContainer');
-      if (container) container.scrollTop = 0;
-      return;
-    }
-
-    this.currentBusinessTab = tabId;
-    this.currentModule = 'EMPRESARIAL';
-    this.currentTab = 'negocio';
-    if (Finanzas && typeof Finanzas.setModuloActivo === 'function') {
-      await Finanzas.setModuloActivo('EMPRESARIAL');
-    }
-    this.actualizarModuloVisual('EMPRESARIAL');
-    this.renderNavigationState();
-
-    document.querySelectorAll('.business-panel').forEach((panel) => {
-      const isActive = panel.dataset.businessPanel === tabId;
-      panel.classList.toggle('active', isActive);
-    });
-
-    const targetView = document.getElementById('view-negocio');
-    if (targetView) {
-      document.querySelectorAll('.screen-view').forEach((view) => view.classList.remove('active'));
-      targetView.classList.add('active');
-    }
-    this.renderNegocio();
-    if (supplierDirectory) {
-      const root = document.querySelector('[data-business-report]');
-      if (root) root.dataset.reportSection = 'purchases';
-      window.BusinessReportsView?.render(Finanzas, Finanzas.getNegocioActivo());
-    }
+    const view =
+      tabId === 'perfil'
+        ? 'perfil'
+        : Object.keys(window.NavigationDomain.views).find(
+            (key) => window.NavigationDomain.views[key].business === tabId,
+          );
+    if (!view) return { error: 'Pantalla no disponible.' };
+    return this.openNavigation(
+      window.NavigationMemory.destination(view, 'EMPRESARIAL', options),
+      options,
+    );
   }
 
-  switchPlanSubtab(subtabId) {
+  async switchPlanSubtab(subtabId, { restore = false } = {}) {
+    if (!['presupuestos', 'metas', 'deudas'].includes(subtabId)) return;
+    if (!restore) {
+      const view = { presupuestos: 'plan', metas: 'metas', deudas: 'deudas' }[subtabId];
+      const result = await window.NavigationMemory.save(
+        window.NavigationMemory.destination(view, 'PERSONAL'),
+      );
+      if (result?.error) return result;
+    }
     this.currentPlanSubtab = subtabId;
 
     document.querySelectorAll('.segment-tab[data-subtab]').forEach((b) => {
@@ -1057,10 +1007,10 @@ class MobileApp {
         window.BusinessUI.form(forms[action]);
         return;
       }
-      if (action === 'business-reports') this.switchBusinessTab('informes');
-      else if (action === 'business-contacts') this.switchBusinessTab('proveedores');
-      else if (action === 'business-management') this.switchBusinessTab('gestion');
-      else if (action === 'business-movements') this.switchBusinessTab('movimientos');
+      if (action === 'business-reports') await this.switchBusinessTab('informes');
+      else if (action === 'business-contacts') await this.switchBusinessTab('proveedores');
+      else if (action === 'business-management') await this.switchBusinessTab('gestion');
+      else if (action === 'business-movements') await this.switchBusinessTab('movimientos');
       else if (action === 'business-invoicing') window.InvoiceUI.open();
       else if (action === 'business-alerts') window.BusinessUI.alerts();
       else if (action === 'business-trash') await this.switchBusinessTab('papelera');
@@ -1572,8 +1522,9 @@ class MobileApp {
     this.mostrarToast('📥 CSV descargado');
   }
 
-  imprimirPDF() {
-    this.switchTab('informes');
+  async imprimirPDF() {
+    const result = await this.switchTab('informes');
+    if (result?.error) return result;
     this.mostrarToast('Abriendo diálogo para imprimir o guardar como PDF...');
     setTimeout(() => window.print(), 350);
   }

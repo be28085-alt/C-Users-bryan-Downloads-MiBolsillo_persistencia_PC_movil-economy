@@ -605,6 +605,8 @@
     }
     const reason = text(data.motivo, true),
       fecha = date(data.fecha);
+    // La reversión pertenece al documento; no puede crear inventario antes de su origen.
+    if (fecha < r.fecha) throw new Error('La anulación no puede ser anterior al documento.');
     if (['ventas', 'compras'].includes(collection)) {
       const amounts = new Map();
       for (const l of r.detalles) {

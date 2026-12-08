@@ -258,6 +258,7 @@ const server = http.createServer((req, res) => {
       await report.locator('[data-report-period]').selectOption('MES_ACTUAL');
       assert.equal(await report.locator('.br-results tr').count(), 7);
       await report.locator('[data-report-tab="purchases"]').click();
+      await page.evaluate(() => Finanzas._navigationTail);
       assert.equal(
         await report
           .locator('[data-report-detail="suppliers"] [data-report-contact-id="prov"]')
@@ -358,6 +359,7 @@ const server = http.createServer((req, res) => {
       );
       await sibling.close();
       await report.locator('[data-report-tab="overview"]').click();
+      await page.evaluate(() => Finanzas._navigationTail);
       const dataBefore = await page.evaluate(() => JSON.stringify(Finanzas.state));
       await page.screenshot({ path: path.join(output, `${width}-overview.png`) });
       await report.locator('summary').click();
@@ -431,6 +433,7 @@ const server = http.createServer((req, res) => {
       await report.locator('.br-detail-grid').scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(output, `${width}-breakdown.png`) });
       await report.locator('[data-report-tab="sales"]').click();
+      await page.evaluate(() => Finanzas._navigationTail);
       assert.equal(
         await report
           .locator('[data-report-detail="customers"] [data-report-contact-id="cli"]')
@@ -449,6 +452,8 @@ const server = http.createServer((req, res) => {
         'cash',
       ]) {
         await report.locator(`[data-report-tab="${key}"]`).click();
+        await page.evaluate(() => Finanzas._navigationTail);
+        await report.locator(`[data-report-panel="${key}"]`).waitFor({ state: 'visible' });
         assert.equal(await report.locator(`[data-report-panel="${key}"]`).isVisible(), true);
         assert.ok(
           await report.evaluate((el) => el.scrollWidth <= el.clientWidth + 2),
@@ -456,6 +461,7 @@ const server = http.createServer((req, res) => {
         );
       }
       await report.locator('[data-report-tab="purchases"]').click();
+      await page.evaluate(() => Finanzas._navigationTail);
       await page.screenshot({ path: path.join(output, `${name}-${width}-purchases.png`) });
       const layout = await report.evaluate((el) => ({
         width: el.clientWidth,
@@ -487,6 +493,7 @@ const server = http.createServer((req, res) => {
       assert.equal(await management.locator('.bm-header,.bm-location,h1').count(), 0);
       assert.equal(await management.locator('[data-tab="business"]').isVisible(), true);
       await page.locator('[data-business-section="management"] [data-bm="report"]').click();
+      await report.locator('[data-report-tab="balances"][aria-selected="true"]').waitFor();
       assert.equal(
         await report.locator('[data-report-tab="balances"]').getAttribute('aria-selected'),
         'true',

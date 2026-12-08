@@ -799,6 +799,57 @@
       return this.state.moduloActivo || 'PERSONAL';
     }
 
+    /**
+     * Confirma módulo y destino juntos en la unidad de trabajo existente.
+     * La cola evita perder el destino de clics consecutivos. El mismo intento incierto
+     * se conserva en memoria por 15 minutos; una pantalla distinta nunca lo sustituye.
+     * @param {object} destination Preferencia validada por NavigationDomain.
+     * @returns {Promise<object>} Confirmación o error recuperable; no publica antes de SQLite.
+     */
+    guardarNavegacion(destination) {
+      const write = async () => {
+        try {
+          const route = window.NavigationDomain.validate(destination);
+          const signature = JSON.stringify(route);
+          let attempt = this._navigationAttempt;
+          if (attempt && this._unconfirmedPersonal?.key === attempt.key) {
+            if (attempt.signature !== signature || Date.now() > attempt.expiresAt) {
+              return {
+                error:
+                  'La pantalla anterior sigue sin confirmar. Reintenta ese destino o recarga para revisar lo guardado.',
+              };
+            }
+          } else {
+            attempt = {
+              signature,
+              key: window.crypto.randomUUID(),
+              expiresAt: Date.now() + 15 * 60 * 1000,
+            };
+            this._navigationAttempt = attempt;
+          }
+          const previousKey = this._personalOperationKey;
+          let task;
+          this._personalOperationKey = attempt.key;
+          try {
+            task = this.escribirPersonal((next) => {
+              next.moduloActivo = route.modulo;
+              next.navegacion = route;
+              return { ok: true };
+            });
+          } finally {
+            this._personalOperationKey = previousKey;
+          }
+          const result = await task;
+          if (this._unconfirmedPersonal?.key !== attempt.key) this._navigationAttempt = null;
+          return result;
+        } catch (error) {
+          return { error: error.message || 'No se pudo guardar la pantalla.' };
+        }
+      };
+      this._navigationTail = (this._navigationTail || Promise.resolve()).then(write, write);
+      return this._navigationTail;
+    }
+
     getNegocios() {
       return this.state.negocios || [];
     }

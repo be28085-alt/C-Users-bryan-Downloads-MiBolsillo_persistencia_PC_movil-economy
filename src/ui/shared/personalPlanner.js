@@ -132,7 +132,7 @@
   }
   function controls(section) {
     const month = core().clavePeriodo();
-    return `<form data-personal-range="${section}" class="bm-toolbar"><label>Mostrar<select name="mode"><option value="ACTUAL">Mes seleccionado arriba</option><option value="MES">Otro mes</option><option value="SEMANA">Semana</option><option value="FECHAS">Intervalo de fechas</option><option value="TODOS">Todo el historial</option></select></label><label data-range-for="MES" hidden>Mes<input name="month" type="month" value="${month}"></label><label data-range-for="SEMANA" hidden>Semana<input name="week" type="week"></label><label data-range-for="FECHAS" hidden>Desde<input name="from" type="date"></label><label data-range-for="FECHAS" hidden>Hasta<input name="to" type="date"></label><button>Aplicar filtro</button><button type="button" data-range-export>Exportar consulta CSV</button><p role="status" data-range-status></p></form>`;
+    return `<form data-personal-range="${section}" class="personal-range-toolbar" aria-label="Filtrar ${section === 'movements' ? 'movimientos' : 'informes'}"><div class="personal-range-fields"><label>Período<select name="mode"><option value="ACTUAL">Mes seleccionado</option><option value="MES">Otro mes</option><option value="SEMANA">Semana</option><option value="FECHAS">Intervalo de fechas</option><option value="TODOS">Todo el historial</option></select></label><label data-range-for="MES" hidden>Mes<input name="month" type="month" value="${month}"></label><label data-range-for="SEMANA" hidden>Semana<input name="week" type="week"></label><label data-range-for="FECHAS" hidden>Desde<input name="from" type="date"></label><label data-range-for="FECHAS" hidden>Hasta<input name="to" type="date"></label></div><div class="personal-range-actions"><button type="submit">Aplicar filtro</button><button type="button" data-range-export aria-label="Exportar consulta CSV">Exportar CSV</button></div><p role="status" data-range-status></p></form>`;
   }
   function syncCategories() {
     for (const id of ['selectMovCategory', 'mobileSelectCategory']) {
@@ -167,7 +167,9 @@
     ]) {
       const root = document.getElementById(id);
       if (!root) continue;
-      root.insertAdjacentHTML('afterbegin', controls(section));
+      const heading = root.querySelector('.view-top-banner, .view-header');
+      if (heading) heading.insertAdjacentHTML('afterend', controls(section));
+      else root.insertAdjacentHTML('afterbegin', controls(section));
       const form = root.querySelector('[data-personal-range]');
       form.addEventListener('change', () =>
         form

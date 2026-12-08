@@ -52,6 +52,7 @@ const rootFields = new Set([
   'periodoAnio',
   'periodoMes',
   'moduloActivo',
+  'navegacion',
   'negocioActivoId',
   'version',
   'presupuestosVersion',
@@ -218,6 +219,7 @@ function sharedSchemas() {
   context.window = context;
   for (const file of [
     'src/domains/shared/decimalMoney.js',
+    'src/domains/user/navigationDomain.js',
     'src/utils/dates.js',
     'src/invoicing/money.js',
     'src/domains/business/reportPreferences.js',
@@ -233,6 +235,52 @@ function sharedSchemas() {
   schemas = context;
   return schemas;
 }
+/**
+ * Valida nuevas relaciones cronológicas sin reparar históricos intactos.
+ * Cambiar una fecha o su documento vuelve a exigir la relación válida.
+ * @param {object} record Registro candidato.
+ * @param {string} key Colección empresarial del registro.
+ * @param {object} maps Índices del candidato por colección e identificador.
+ * @param {object} previousMaps Índices JSON del estado confirmado anterior.
+ * @param {boolean} strict Exige cronología válida también en restauraciones históricas.
+ * @throws {Error} HTTP 400 si un pago o una anulación preceden a su documento.
+ */
+function validateBusinessChronology(record, key, maps, previousMaps, strict) {
+  const paymentLinks = {
+    pagosVenta: ['ventaId', 'ventas'],
+    pagosCompra: ['compraId', 'compras'],
+    pagosGasto: ['gastoId', 'gastosNegocio'],
+  };
+  const link = paymentLinks[key];
+  if (!record.anulacion && !link) return;
+  const oldJSON = previousMaps[key].get(record.id);
+  const old = oldJSON ? JSON.parse(oldJSON) : null;
+  if (
+    record.anulacion &&
+    (strict ||
+      !old ||
+      old.fecha !== record.fecha ||
+      old.anulacion?.fecha !== record.anulacion.fecha)
+  ) {
+    if (!date(record.anulacion.fecha) || record.anulacion.fecha < record.fecha) {
+      fail('La anulación no puede ser anterior al documento.');
+    }
+  }
+  if (!link) return;
+  const [field, collection] = link;
+  const parent = maps[collection].get(record[field]);
+  const oldParentJSON = previousMaps[collection].get(record[field]);
+  const oldParent = oldParentJSON ? JSON.parse(oldParentJSON) : null;
+  const sameDates =
+    old &&
+    old[field] === record[field] &&
+    old.fecha === record.fecha &&
+    oldParent?.fecha === parent?.fecha;
+  if (parent && (strict || !sameDates) && record.fecha < parent.fecha) {
+    fail('La fecha del pago no puede ser anterior al documento.');
+  }
+}
+
 /**
  * @param {object} next Candidato completo todavía no confirmado por el repositorio.
  * @param {object|null} previous Estado previo para reconocer registros históricos intactos.
@@ -250,6 +298,16 @@ function validateFinancialState(next, previous = null, { strict = false } = {}) 
   }
   if (next.moduloActivo !== undefined && !['PERSONAL', 'EMPRESARIAL'].includes(next.moduloActivo)) {
     fail('Módulo inválido.');
+  }
+  if (
+    next.navegacion !== undefined &&
+    (strict || JSON.stringify(next.navegacion) !== JSON.stringify(previous?.navegacion))
+  ) {
+    try {
+      sharedSchemas().NavigationDomain.validate(next.navegacion);
+    } catch (error) {
+      fail(error.message);
+    }
   }
   if (next.saldoOculto !== undefined && typeof next.saldoOculto !== 'boolean') {
     fail('Preferencia inválida.');
@@ -416,6 +474,9 @@ function validateFinancialState(next, previous = null, { strict = false } = {}) 
         ) {
           fail('El abono y su egreso no concilian.');
         }
+      }
+      if (businessCollections.has(key)) {
+        validateBusinessChronology(record, key, maps, previousMaps, strict);
       }
       if (unchanged) continue;
       const crossRefs =

@@ -19,7 +19,7 @@
     guide.className = 'app-onboarding';
     guide.setAttribute('aria-label', 'Primeros pasos');
     guide.innerHTML =
-      '<strong>Empieza a organizar tu dinero</strong><p>1. Revisa tu saldo inicial. 2. Registra un ingreso o gasto. 3. Define cuánto quieres gastar este mes.</p><div class="app-onboarding-actions"><button type="button" data-start="profile">Revisar saldo inicial</button><button type="button" data-start="movement">Registrar movimiento</button><button type="button" data-start="budget">Definir presupuesto</button><button type="button" data-start="dismiss">Ocultar guía</button></div>';
+      '<div class="app-onboarding-actions"><button type="button" data-start="profile">Saldo inicial</button><button type="button" data-start="movement">Registrar movimiento</button><button type="button" data-start="budget">Presupuesto</button><button type="button" data-start="dismiss" aria-label="Ocultar guía" title="Ocultar guía"><span aria-hidden="true">✕</span></button></div>';
     guide.addEventListener('click', (event) => {
       const action = event.target.closest('[data-start]')?.dataset.start;
       if (action === 'dismiss') {

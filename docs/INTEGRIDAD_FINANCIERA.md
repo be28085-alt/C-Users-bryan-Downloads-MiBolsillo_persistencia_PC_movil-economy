@@ -59,3 +59,11 @@ Procedimiento de reparación: conservar copia consistente, revisar origen y sem�
 ## Fechas
 
 Las fechas de negocio son AAAA-MM-DD y se interpretan localmente por sus componentes; no convertirlas a UTC para agrupar por mes. Los eventos técnicos usan ISO UTC o epoch ms. `parseFechaLocal` conserva su parser de compatibilidad; no debe usarse para autorizar entradas sin `esFechaISOValida`, que comprueba el calendario y evita aceptar normalizaciones como 30 de febrero. Se conservan pruebas de fechas inválidas/bisiestos, fin de mes/año, historial y separación personal/negocio. Una zona del perfil no implementa por sí sola conversión multimoneda ni un calendario nuevo.
+
+Los cobros y las anulaciones nuevas no pueden ser anteriores al documento que afectan; el mismo día sí está permitido. La regla de anulación incluye compras, ventas, gastos, ingresos, pagos de empleados y producción. El cobro de facturación usa la fecha local actual y rechaza documentos con emisión futura: este recorrido no representa anticipos. La validación sucede antes de publicar cambios y se repite en el servidor para pagos y anulaciones empresariales, incluso si se intenta cambiar la fecha del documento manteniendo el pago.
+
+Una relación histórica intacta no se reescribe ni bloquea por sí sola una edición ajena. Cambiar sus fechas o vínculos exige una relación válida; la validación estricta de restauración y diagnóstico también revisa las relaciones históricas. No se ejecutó ninguna reparación de datos reales.
+
+## Límites de solicitudes
+
+Ante HTTP 429, el cliente conserva el formulario y muestra la espera de `Retry-After` (segundos o fecha HTTP, predeterminado 60 segundos y máximo una hora). Las llamadas nuevas de esa instancia respetan la espera; no se programa el reenvío de escrituras. Pasado el plazo, la persona reintenta explícitamente. El rechazo por cuota no se clasifica como escritura incierta ni cambia el caché confirmado. Las políticas del servidor permanecen activas.

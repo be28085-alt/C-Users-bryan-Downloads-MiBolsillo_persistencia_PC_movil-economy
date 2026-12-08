@@ -40,6 +40,10 @@ async function inventory(page, mobile) {
         : '#navEmpresarial [data-view="negocio-inventario"]',
     )
     .click();
+  await page.evaluate(async () => {
+    await Finanzas._navigationTail;
+    await new Promise(requestAnimationFrame);
+  });
   return page.locator('[data-business-section="inventory"]');
 }
 async function rowFor(page, id) {
@@ -198,6 +202,10 @@ async function flow(page, mobile, label) {
   await assertMoneyCell(page, row, 'Costo unitario', 10490);
   await assertMoneyCell(page, row, 'Precio de venta', 11500);
   assert.match(await row.locator('[data-label="Existencias"]').innerText(), /1,5\s*kg/i);
+  await page.evaluate(async () => {
+    await Finanzas._navigationTail;
+    await new Promise(requestAnimationFrame);
+  });
   await row.scrollIntoViewIfNeeded();
   await page.screenshot({
     path: path.join(output, `${label.toLowerCase()}-inventory-prices.png`),

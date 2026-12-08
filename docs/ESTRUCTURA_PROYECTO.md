@@ -59,6 +59,7 @@ El esquema `database/gestor_financiero.sql` se conserva como recurso independien
 | `scripts/private-files.cjs`, `backup-store.cjs` | Permisos de archivos nuevos y snapshots/restauraciones privadas. |
 | `scripts/persistence/`, `scripts/inspect-data.cjs`, `scripts/migrate-schema.cjs` | Diagnóstico privado de lectura y migraciones administrativas explícitas sobre copias aisladas; no se importan al iniciar el servidor. |
 | `scripts/desktop-runtime.cjs`, `open-sqlite.cjs`, `migrate-account-data.cjs` | Integración local y herramientas administrativas compatibles; no migran datos por esta reorganización. |
+| `scripts/start-android-centered.cjs`, `android/.run/MiBolsillo_centrado.run.xml` | Vista previa local de la APK instalada: inicia el emulador centrado, mediante Node/ADB y la tarea Gradle `previewCentered`; no modifica datos financieros ni se carga desde la web. |
 
 El servidor queda fuera de `src/`: no se incluye en el paquete web Android ni en recursos públicos. No crear directorios privados, secretos o repositorios SQL dentro de las carpetas estáticas.
 
@@ -121,6 +122,8 @@ La carpeta `qt_app/` tiene como destino predeterminado un lanzador de la aplicac
 
 Las suites `tests/*.browser.cjs` abren PC y móvil, verifican acciones y resultados y generan capturas o exportaciones en `tmp/`. Esos archivos son salidas de verificación, están ignorados por Git y no forman parte del código de la aplicación.
 
+`tests/business-chronology.test.cjs` comprueba fechas de anulación y la defensa de relaciones del servidor; `tests/rate-limit-client.test.cjs` verifica la espera HTTP 429 sin reenvíos automáticos. `tests/business-recovery.browser.cjs` reproduce cobros futuros rechazados y recuperación por cuota en formularios PC/móvil con SQLite aislado; forma parte de `npm run test:browser`.
+
 Los documentos actuales son [la auditoría de Mi Negocio](MI_NEGOCIO_AUDITORIA.md) y [la guía de facturación simulada](FACTURACION_SIMULADA.md). `docs/historial/` conserva los informes y notas anteriores con un aviso visible: sus referencias, resultados de pruebas y pendientes corresponden a la revisión que describen. Para decidir qué archivo editar, use este mapa y los scripts declarados en los HTML actuales.
 
 
@@ -145,6 +148,10 @@ El menú final se declara en `desktop.html`; móvil añade el panel en `mobile.h
 - `tests/personal-planning.test.cjs`, `tests/personal-planning.browser.cjs`: recurrencia e historial, guardado fallido/reintento, formulario principal y consultas con SQLite temporal.
 
 ## Experiencia y accesibilidad de formularios
+
+- `src/domains/user/navigationDomain.js`: destinos permitidos, compatibilidad con cuentas sin preferencia y equivalencias entre PC y móvil, sin DOM ni persistencia propia.
+- `src/ui/shared/navigationMemory.js`: coordinación visual de la última pantalla y subpestaña, confirmada por `FinanzasCore.guardarNavegacion` y la unidad de trabajo compartida. La preferencia opcional `navegacion` se conserva por cuenta dentro del agregado SQLite; no existe un almacén de navegación alternativo.
+- `tests/navigation-memory.test.cjs`, `tests/navigation-memory.browser.cjs`: orden de cambios, errores y reintentos, reapertura real del navegador y servidor, equivalencia de vistas y aislamiento de cuentas. Ejecutar `npm run test:navigation:browser`.
 
 - `src/ui/shared/accessibleDialogs.js`: apertura y cierre de diálogos personales, foco, Escape, recorrido con Tab y fondo inactivo. Se carga antes de ambos controladores.
 - El mismo módulo coordina el cierre exterior de diálogos nativos y paneles móviles, reutilizando su cancelación y las protecciones de operación pendiente.

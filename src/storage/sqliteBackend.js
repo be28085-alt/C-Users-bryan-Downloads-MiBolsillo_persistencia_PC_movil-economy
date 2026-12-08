@@ -110,6 +110,7 @@
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error) {
+      if (error.code === 'rate-limit') throw error;
       throw failure(
         error.name === 'TimeoutError' || error.name === 'AbortError' ? 'timeout' : 'connection',
         { ambiguous: method === 'PATCH' },
@@ -118,6 +119,11 @@
     if (response.status === 401) {
       window.dispatchEvent(new CustomEvent('mibolsillo:session-expired'));
       throw failure('session', { status: 401 });
+    }
+    if (response.status === 429) {
+      throw (
+        window.MiBolsilloApi?.rateLimitError(response) || failure('rate-limit', { status: 429 })
+      );
     }
     let result;
     try {

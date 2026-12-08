@@ -364,8 +364,12 @@
     return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe de ${E(model.business.name)} - ${E(model.range.label)}</title>${stylesheet}</head><body class="br-print-page"><main class="business-reports">${markup(model, true)}</main></body></html>`;
   }
   function init() {
-    function selectSection(root, section, focus = false) {
+    async function selectSection(root, section, focus = false) {
       if (!Object.hasOwn(window.BusinessReportPreferences.sections, section)) return;
+      const route = window.NavigationMemory.destination('negocio-informes', 'EMPRESARIAL', {
+        pestana: section,
+      });
+      if ((await window.NavigationMemory.save(route))?.error) return;
       root.dataset.reportSection = section;
       root.querySelectorAll('[data-report-panel]').forEach((panel) => {
         panel.hidden = panel.dataset.reportPanel !== section;
@@ -429,7 +433,7 @@
     document.addEventListener('click', async (event) => {
       const tab = event.target.closest('[data-report-tab]');
       if (tab) {
-        selectSection(tab.closest('[data-business-report]'), tab.dataset.reportTab);
+        selectSection(tab.closest('[data-business-report]'), tab.dataset.reportTab, true);
         return;
       }
       const record = event.target.closest('[data-report-record]');
@@ -533,10 +537,14 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
-  function openSection(section = 'overview') {
+  async function openSection(section = 'overview') {
     if (!Object.hasOwn(window.BusinessReportPreferences.sections, section)) return;
-    if (typeof pcApp !== 'undefined') pcApp.switchView('negocio-informes');
-    else if (window.mobileApp) window.mobileApp.switchBusinessTab('informes');
+    const options = { pestana: section };
+    const result =
+      typeof pcApp !== 'undefined'
+        ? await pcApp.switchView('negocio-informes', options)
+        : await window.mobileApp.switchBusinessTab('informes', options);
+    if (result?.error) return result;
     const root = document.querySelector('[data-business-report]');
     root.dataset.reportSection = section;
     render(window.Finanzas, window.Finanzas.getNegocioActivo());

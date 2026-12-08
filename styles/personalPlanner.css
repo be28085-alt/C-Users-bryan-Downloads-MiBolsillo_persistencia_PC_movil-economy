@@ -1,10 +1,21 @@
 /* Controles personales; no modifican las pantallas de Mi Negocio. */
-[data-personal-range] { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:16px; margin:0 0 16px; background:var(--app-surface,#fff); border:1px solid var(--pc-border,#d6e4ea); border-radius:10px; }
-[data-personal-range] label { display:flex; flex-direction:column; gap:6px; font-size:.85rem; color:var(--app-text-muted,#547487); }
+[data-personal-range] { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px; padding:16px; margin:0 0 16px; background:var(--app-surface,#fff); border:1px solid var(--pc-border,#d6e4ea); border-radius:10px; }
+.personal-range-fields { display:flex; flex-wrap:wrap; gap:12px; min-width:0; }
+[data-personal-range] label { display:flex; flex:1 1 160px; min-width:0; flex-direction:column; gap:6px; font-size:.85rem; color:var(--app-text-muted,#547487); }
+.personal-range-actions { display:flex; gap:8px; align-items:center; }
 [data-personal-range] [hidden] { display:none !important; }
-[data-personal-range] input, [data-personal-range] select { min-height:42px; max-width:100%; border:1px solid var(--pc-border,#d6e4ea); border-radius:7px; padding:8px; background:#fff; color:var(--app-text,#173d50); }
+[data-personal-range] input, [data-personal-range] select { box-sizing:border-box; width:100%; min-width:0; min-height:44px; max-width:100%; font:inherit; border:1px solid var(--pc-border,#d6e4ea); border-radius:7px; padding:8px; background:#fff; color:var(--app-text,#173d50); }
 [data-personal-range] button, [data-plan-open] { min-height:42px; border:1px solid var(--app-primary,#24576b); border-radius:7px; padding:8px 14px; background:var(--app-primary,#24576b); color:#fff; cursor:pointer; }
 [data-plan-open] { margin:0 0 16px; }
-[data-range-status] { flex-basis:100%; margin:0; }
+[data-personal-range] button { min-height:44px; font:inherit; }
+[data-range-export] { background:transparent !important; color:var(--app-primary,#24576b) !important; }
+[data-range-status] { grid-column:1/-1; margin:0; overflow-wrap:anywhere; }
+[data-range-status]:empty { display:none; }
 [data-plan-row] { border-bottom:1px solid var(--pc-border,#d6e4ea); padding:12px 0; margin-bottom:12px; }
-@media(max-width:600px) { [data-personal-range] label { flex:1 1 140px; min-width:0; } [data-personal-range] button { flex:1 1 140px; } }
+/* Las acciones tienen altura de contenido; no heredan el flex vertical del negocio. */
+@media(max-width:799px) {
+  [data-personal-range] { grid-template-columns:minmax(0,1fr); padding:14px; }
+  .personal-range-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .personal-range-actions button { width:100%; padding:10px 8px; }
+}
+@media(max-width:359px) { .personal-range-actions { grid-template-columns:minmax(0,1fr); } }

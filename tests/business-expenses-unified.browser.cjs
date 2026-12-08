@@ -94,6 +94,7 @@ async function save(page) {
     fail = false;
     await save(page);
     await view.locator('[data-bm="tab"][data-tab="all"]').click();
+    await page.evaluate(() => Finanzas._navigationTail);
     assert.equal(await view.locator('tr[data-record-id]').count(), 2);
     const totals = () =>
       page.evaluate(() => {
@@ -112,11 +113,13 @@ async function save(page) {
       cash: -250,
     });
     await view.locator('[data-bm="tab"][data-tab="incomes"]').click();
+    await page.evaluate(() => Finanzas._navigationTail);
     assert.equal(await view.locator('tr[data-record-id]').count(), 1);
     await view.getByRole('button', { name: 'Editar', exact: true }).click();
     await fill(page, { monto: '750' });
     await save(page);
     await view.locator('[data-bm="tab"][data-tab="expenses"]').click();
+    await page.evaluate(() => Finanzas._navigationTail);
     await view.getByRole('button', { name: 'Anular', exact: true }).click();
     await fill(page, { motivo: 'Registro duplicado' });
     await save(page);
@@ -136,6 +139,7 @@ async function save(page) {
     );
     await view.waitFor({ state: 'visible' });
     await view.locator('[data-bm="tab"][data-tab="all"]').click();
+    await page.evaluate(() => Finanzas._navigationTail);
     assert.equal(await view.locator('tr[data-record-id]').count(), 2);
     assert.equal(
       disk().gastosNegocio.find((r) => r.descripcion === `Gasto ${label}`).estado,

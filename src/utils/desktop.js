@@ -100,19 +100,12 @@ class DesktopApp {
     this.renderCategoryGrid();
     this.updateLiveImpact();
 
-    // Sincronizar estado inicial de visualización de módulos
-    const requestedModule = new URLSearchParams(window.location.search).get('modulo');
-    const initialModule =
-      requestedModule && requestedModule.toUpperCase() === 'EMPRESARIAL'
-        ? 'EMPRESARIAL'
-        : 'PERSONAL';
+    // Leer la preferencia confirmada sin reescribirla al abrir o desde otra pestaña.
+    const { route: initial, restore } = window.NavigationMemory.initial();
 
     // Renderizar toda la interfaz
     this.renderAll();
-    await this.setModulo(
-      initialModule,
-      initialModule === 'EMPRESARIAL' ? 'negocio-dashboard' : 'inicio',
-    );
+    await this.switchView(initial.vista, { ...initial, restore });
 
     // Atajo de teclado: Ctrl + K para enfocar búsqueda
     window.addEventListener('keydown', (e) => {
@@ -170,20 +163,14 @@ class DesktopApp {
   // ==========================================================================
 
   async setModulo(modulo, targetView = null) {
-    const result = await Finanzas.setModuloActivo(modulo);
-    if (result?.error) {
-      this.showToast(result.error);
-      return result;
-    }
-    this.actualizarModuloVisual(modulo);
-    if (targetView) {
-      this.switchView(targetView);
-    } else {
-      this.switchView(modulo === 'EMPRESARIAL' ? 'negocio-dashboard' : 'inicio');
-    }
+    return this.switchView(
+      targetView || (modulo === 'EMPRESARIAL' ? 'negocio-dashboard' : 'inicio'),
+      { modulo },
+    );
   }
 
   actualizarModuloVisual(modulo) {
+    this.currentModule = modulo;
     const isEmpresarial = modulo === 'EMPRESARIAL';
     document.body.classList.toggle('bm-business-mode', isEmpresarial);
     document.querySelectorAll('a[href*="mobile.html"]').forEach((a) => {
@@ -228,7 +215,7 @@ class DesktopApp {
     }
   }
 
-  switchView(viewId) {
+  async switchView(viewId, options = {}) {
     if (viewId === 'negocio-movimientos') viewId = 'negocio-gastos';
     // Old links keep working after purchases and suppliers move into the
     // inventory workflow and the reports directory.
@@ -236,11 +223,20 @@ class DesktopApp {
       return window.BusinessReportsView.openSection('purchases');
     }
     if (viewId === 'negocio-compras') viewId = 'negocio-inventario';
+    const route = window.NavigationMemory.destination(
+      viewId,
+      options.modulo || this.currentModule || Finanzas.getModuloActivo(),
+      options,
+    );
+    if (!options.restore) {
+      const result = await window.NavigationMemory.save(route);
+      if (result?.error) return result;
+    }
+    window.NavigationMemory.apply(route);
     this.currentView = viewId;
 
     const esEmpresarial =
-      viewId.startsWith('negocio-') ||
-      (viewId === 'perfil' && Finanzas.state.moduloActivo === 'EMPRESARIAL');
+      viewId.startsWith('negocio-') || (viewId === 'perfil' && route.modulo === 'EMPRESARIAL');
     this.actualizarModuloVisual(esEmpresarial ? 'EMPRESARIAL' : 'PERSONAL');
 
     // Actualizar botones de navegación en sidebar
@@ -302,6 +298,7 @@ class DesktopApp {
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    return { ok: true };
   }
 
   // ==========================================================================
@@ -801,7 +798,7 @@ class DesktopApp {
     window.PersonalPlanner.resetMovements();
     this.renderAll();
     this.showToast('✔ Movimiento registrado con éxito.');
-    this.switchView('movimientos');
+    await this.switchView('movimientos');
   }
 
   // ==========================================================================
@@ -1741,17 +1738,17 @@ class DesktopApp {
       window.BusinessUI.alerts();
       return;
     }
-    this.switchView('plan');
+    return this.switchView('plan');
   }
 
-  handleGlobalSearch() {
+  async handleGlobalSearch() {
     const q = (document.getElementById('pcGlobalSearch')?.value || '').toLowerCase();
     if (q.length > 1) {
       if (Finanzas.state.moduloActivo === 'EMPRESARIAL') {
-        window.BusinessUI.search('movements', q);
-        return;
+        return window.BusinessUI.search('movements', q);
       }
-      this.switchView('movimientos');
+      const result = await this.switchView('movimientos');
+      if (result?.error) return result;
       const tableInput = document.getElementById('inputMovSearchTable');
       if (tableInput) {
         tableInput.value = q;
