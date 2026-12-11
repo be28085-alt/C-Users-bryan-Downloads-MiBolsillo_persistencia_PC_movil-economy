@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="styles/backup-controls.css?v=20261123-5">
 <link rel="stylesheet" href="styles/formGuidance.css?v=20261125-5">
   <link rel="stylesheet" href="styles/personalPlanner.css">
+  <link rel="stylesheet" href="styles/monthlyPdf.css">
 </head>
 <body>
 
@@ -203,7 +204,7 @@
             </select>
           </div>
           <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
-            <button class="segment-tab" onclick="mobileApp.imprimirPDF()">📄 Imprimir / PDF</button>
+            <button class="segment-tab" onclick="mobileApp.imprimirPDF()">📄 Descargar PDF</button>
           </div>
 
           <!-- Totales del mes -->
@@ -386,7 +387,7 @@
               <h1 class="screen-title">Informes</h1>
               <p class="section-location">Personal / Informes</p>
             </div>
-            <button class="btn-icon-pill" onclick="mobileApp.imprimirPDF()" title="Imprimir / PDF" aria-label="Imprimir / PDF">⎙</button>
+            <button class="btn-icon-pill" onclick="mobileApp.imprimirPDF()" title="Descargar PDF" aria-label="Descargar PDF">⎙</button>
           </div>
 
           <div class="section-card" style="text-align: center;">
@@ -789,6 +790,8 @@
   <script src="src/storage/demoData.js?v=20261109-3"></script>
   <script src="src/domains/business/reportPreferences.js?v=20261125-1"></script>
   <script src="src/invoicing/money.js?v=20261109-1"></script>
+  <script src="src/domains/business/catalogDomain.js"></script>
+  <script src="src/domains/business/catalogValidation.js"></script>
   <script src="src/domains/business/productionCostDomain.js"></script>
   <script src="src/domains/business/businessSchema.js?v=20261110-2"></script>
   <script src="src/storage/migrations.js?v=20261109-3"></script>
@@ -831,6 +834,7 @@
   <script src="src/storage/businessRepository.js?v=20261123-5"></script>
   <script src="src/invoicing/repository.js?v=20261109-3"></script>
   <script src="src/invoicing/service.js?v=20261109-3"></script>
+  <script src="src/ui/shared/pdfDownload.js"></script>
   <script src="src/invoicing/exports.js?v=20261125-2"></script>
   <script src="src/invoicing/ui.js?v=20261125-7"></script>
   <script src="src/domains/business/productionCommands.js"></script>
@@ -839,11 +843,13 @@
   <script src="src/domains/business/reportOperationsDomain.js?v=20261125-2"></script>
   <script src="src/domains/business/reportsDomain.js?v=20261110-2"></script>
   <script src="src/ui/views/business/businessReportOperationsView.js?v=20261125-1"></script>
+  <script src="src/ui/shared/monthlyPdf.js"></script>
   <script src="src/ui/views/business/businessReportsView.js?v=20261125-2"></script>
   <script src="src/domains/business/readModel.js?v=20261109-3"></script>
   <script src="src/domains/business/workspaceMetrics.js?v=20261110-3"></script>
   <script src="src/ui/views/business/businessProductionView.js"></script>
   <script src="src/ui/views/business/businessWorkspaceScreens.js?v=20261125-8"></script>
+  <script src="src/ui/views/business/catalogView.js"></script>
   <script src="src/ui/views/business/businessWorkspace.js?v=20261125-8"></script>
   <script src="src/ui/shared/personalMovementEditor.js?v=20261123-5"></script>
   <script src="src/ui/shared/accountSession.js"></script>

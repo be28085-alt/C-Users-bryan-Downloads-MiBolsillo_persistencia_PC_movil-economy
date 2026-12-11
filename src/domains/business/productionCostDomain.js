@@ -74,6 +74,7 @@
         (p) => p.id === line.materiaPrimaId && p.negocioId === recipe.negocioId,
       );
       if (!product) throw new Error('El componente no pertenece al negocio de la receta.');
+      window.BusinessCatalogDomain.assertInventory(product);
       if (product.id === recipe.productoId) {
         throw new Error('Un producto no puede ser su propio insumo.');
       }

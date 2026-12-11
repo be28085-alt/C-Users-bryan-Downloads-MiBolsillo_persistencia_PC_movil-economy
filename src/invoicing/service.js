@@ -256,12 +256,15 @@
               const description = text(l.description || product?.nombre);
               if (!description) throw new Error('Descripción obligatoria.');
               return {
+                ...(product ? window.BusinessCatalogDomain.snapshot(product) : {}),
                 productId: product?.id || null,
                 description,
                 sku: text(product?.sku || product?.codigo),
                 unit: text(product?.unidadMedida || 'UND'),
                 quantity: l.quantity,
-                unitPrice: l.unitPrice,
+                unitPrice: original
+                  ? l.unitPrice
+                  : window.BusinessCatalogDomain.saleUnitPrice(product, l.unitPrice),
                 unitCost: original ? '0' : String(product?.costoUnitario ?? '0'),
                 discountPercent: l.discountPercent ?? '0',
                 taxKind: l.taxKind || 'IVA',
@@ -423,6 +426,7 @@
       }
       const stock = new Map();
       for (const line of doc.totals.lines) {
+        if (!window.BusinessCatalogDomain.lineTracked(line)) continue;
         stock.set(line.productId, (stock.get(line.productId) || 0n) + M.units(line.quantity, 4));
       }
       for (const [id, qty] of stock) {
@@ -480,6 +484,7 @@
         invoiceDocumentId: doc.id,
         numeroFactura: doc.number,
         tipoDocumento: 'FACTURA_SIMULADA',
+        commercialVersion: 1,
         negocioId: doc.businessId,
         clienteId: client.id,
         clienteNombre: c.name,
@@ -499,6 +504,15 @@
         estado: balance ? 'PENDIENTE' : 'PAGADA',
         notas: doc.notes,
         detalles: doc.totals.lines.map((l) => ({
+          itemType:
+            l.itemType ||
+            state.productos.find((p) => p.id === l.productId && p.negocioId === doc.businessId)
+              ?.tipo ||
+            'PRODUCTO',
+          inventoryTracked: l.inventoryTracked !== false,
+          costoOperativoUnitario: l.serviceOperatingUnitCost || '0',
+          costoManoObraUnitario: l.serviceLaborUnitCost || '0',
+          costoTotal: Number(l.cost),
           productoId: l.productId,
           productoNombre: l.description,
           cantidad: Number(l.quantity),
@@ -508,6 +522,7 @@
         })),
       };
       state.ventas.unshift(sale);
+      window.BusinessCatalogDomain.postServiceCosts(state, sale);
       if (!balance) {
         state.pagosVenta.push({
           id: `pay-${doc.id}`,
@@ -576,7 +591,9 @@
         estado: balance ? 'PENDIENTE' : 'PAGADA',
       });
       if (doc.cancellation) {
+        window.BusinessCatalogDomain.cancelServiceCosts(state, sale.id);
         for (const line of original.totals.lines) {
+          if (!window.BusinessCatalogDomain.lineTracked(line)) continue;
           const product = state.productos.find(
             (p) => p.id === line.productId && p.negocioId === doc.businessId,
           );

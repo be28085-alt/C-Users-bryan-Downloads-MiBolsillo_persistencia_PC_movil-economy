@@ -66,4 +66,16 @@ Una relación histórica intacta no se reescribe ni bloquea por sí sola una edi
 
 ## Límites de solicitudes
 
+## Productos, servicios y ventas mixtas
+
+El catálogo compatible conserva la colección `productos` y añade `catalogVersion: 1`, tipos `SERVICIO`/`FABRICADO` y configuración explícita de inventario. Los registros antiguos no se convierten al cargar ni se reclasifican automáticamente. Los servicios siempre tienen cero existencias y mínimos; compras, movimientos y componentes de receta rechazan servicios. Los cambios de tipo o control con existencias, recetas o historial se bloquean para conservar su significado.
+
+Las ventas nuevas guardan `commercialVersion: 1`; cada línea conserva tipo, control de inventario, costo unitario y total. Solo las líneas con inventario generan salida o reversión. `InvoiceMoney` conserva cantidades/precios/costos a cuatro decimales y los totales por línea a dos; no se guarda BigInt. La tarifa fija de un servicio procede del catálogo; la variable se acuerda por venta. Descuentos e impuestos usan el cálculo común.
+
+El costo operativo y la mano de obra del servicio se suman exactamente al costo unitario. La venta reconoce ese costo una vez y genera su obligación pendiente con `esCostoServicio`, `ventaId` y `lineaServicio`; pagarla crea un único egreso vinculado y reduce el pendiente, sin descontar otra vez la utilidad. No registrar un gasto independiente por la misma obligación. Los importes del catálogo son los costos que la persona declara para ese servicio; este recorrido no administra horas reales o asignación de trabajadores de una orden de trabajo.
+
+Anular un servicio sin costos desembolsados anula sus obligaciones pendientes; anular una venta con costos de servicio pagados se rechaza hasta una conciliación explícita. No se inventa una devolución de terceros. Las notas monetarias parciales conservan los costos incurridos; la devolución parcial de cantidades sigue fuera de esta fase. Validadores de servidor y cliente revisan las relaciones sin reemplazar la autorización de cuenta.
+
+## Límites de solicitudes
+
 Ante HTTP 429, el cliente conserva el formulario y muestra la espera de `Retry-After` (segundos o fecha HTTP, predeterminado 60 segundos y máximo una hora). Las llamadas nuevas de esa instancia respetan la espera; no se programa el reenvío de escrituras. Pasado el plazo, la persona reintenta explícitamente. El rechazo por cuota no se clasifica como escritura incierta ni cambia el caché confirmado. Las políticas del servidor permanecen activas.

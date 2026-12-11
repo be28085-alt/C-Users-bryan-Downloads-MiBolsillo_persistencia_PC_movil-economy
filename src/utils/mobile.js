@@ -1522,11 +1522,8 @@ class MobileApp {
     this.mostrarToast('📥 CSV descargado');
   }
 
-  async imprimirPDF() {
-    const result = await this.switchTab('informes');
-    if (result?.error) return result;
-    this.mostrarToast('Abriendo diálogo para imprimir o guardar como PDF...');
-    setTimeout(() => window.print(), 350);
+  imprimirPDF() {
+    window.MonthlyPdf.open();
   }
 
   exportarJSON() {

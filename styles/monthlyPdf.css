@@ -1,0 +1,10 @@
+.monthly-pdf-dialog{box-sizing:border-box;width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid #cddfe6;border-radius:16px;padding:24px;color:#203e4c;background:#fff;font:15px/1.5 system-ui}
+.monthly-pdf-dialog::backdrop{background:#112d3b99}
+.monthly-pdf-dialog h2{margin:0 0 12px;font-size:22px}
+.monthly-pdf-dialog label{display:grid;gap:6px;margin:16px 0;font-weight:600}
+.monthly-pdf-dialog input,.monthly-pdf-dialog select{box-sizing:border-box;width:100%;min-width:0;min-height:46px;padding:10px;border:1px solid #bbced8;border-radius:8px;background:#fff;color:inherit;font:inherit}
+.monthly-pdf-dialog p{overflow-wrap:anywhere}
+.monthly-pdf-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end}
+.monthly-pdf-actions button{min-height:44px;padding:10px 18px;border:1px solid #24586b;border-radius:8px;background:#fff;color:#24586b;font:600 15px system-ui;cursor:pointer}
+.monthly-pdf-actions button[type=submit]{background:#24586b;color:#fff}
+.monthly-pdf-dialog [aria-busy=true],.monthly-pdf-dialog :disabled{cursor:wait;opacity:.65}

@@ -1775,8 +1775,7 @@ class DesktopApp {
   }
 
   imprimirPDF() {
-    this.showToast('Abriendo diálogo para imprimir o guardar como PDF...');
-    setTimeout(() => window.print(), 350);
+    window.MonthlyPdf.open();
   }
 
   async restablecerDatos() {

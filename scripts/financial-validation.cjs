@@ -226,6 +226,8 @@ function sharedSchemas() {
     'src/domains/personal/budgetDomain.js',
     'src/domains/personal/movementsDomain.js',
     'src/domains/personal/planningDomain.js',
+    'src/domains/business/catalogDomain.js',
+    'src/domains/business/catalogValidation.js',
     'src/domains/business/productionCostDomain.js',
     'src/domains/business/businessSchema.js',
     'src/invoicing/schema.js',
@@ -605,6 +607,7 @@ function validateFinancialState(next, previous = null, { strict = false } = {}) 
     fail(error.message);
   }
   try {
+    shared.BusinessCatalogDomain.validate(next, previous);
     shared.BusinessProductionDomain.validate(next, previous);
   } catch (error) {
     fail(error.message);

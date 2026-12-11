@@ -100,6 +100,9 @@
       billedTotal: 0n,
       otherIncome: 0n,
       cogs: 0n,
+      costServices: 0n,
+      costManufactured: 0n,
+      costProducts: 0n,
       businessExpenses: 0n,
       employeePayments: 0n,
       operatingExpenses: 0n,
@@ -109,6 +112,9 @@
       if (e.type === 'SALE') {
         t.sales += e.amount;
         t.cogs += e.cost;
+        t.costServices += e.serviceCost;
+        t.costManufactured += e.manufacturedCost;
+        t.costProducts += e.cost - e.serviceCost - e.manufacturedCost;
         t.salesTax += e.tax;
         t.billedTotal += e.total;
         t.salesCount++;
@@ -167,6 +173,12 @@
           total,
           tax: v.invoiceDocumentId || v.businessVersion === 1 ? cents(v.impuestos ?? 0) : 0n,
           balance: cents(v.saldoPendiente ?? 0),
+          serviceCost: (v.detalles || [])
+            .filter((l) => l.itemType === 'SERVICIO')
+            .reduce((sum, l) => sum + product(l.cantidad, l.costoUnitario || 0), 0n),
+          manufacturedCost: (v.detalles || [])
+            .filter((l) => l.itemType === 'FABRICADO')
+            .reduce((sum, l) => sum + product(l.cantidad, l.costoUnitario || 0), 0n),
           cost:
             v.costoTotalVenta !== undefined
               ? cents(v.costoTotalVenta)
@@ -188,7 +200,7 @@
       }
     }
     for (const expense of state.gastosNegocio || []) {
-      if (expense.estado !== 'ANULADA' && !expense.esCostoProduccion) {
+      if (expense.estado !== 'ANULADA' && !expense.esCostoProduccion && !expense.esCostoServicio) {
         add(expense, (e) => ({
           type: 'EXPENSE',
           name: e.descripcion || 'Gasto empresarial',
@@ -278,7 +290,11 @@
       }
     }
     for (const p of state.productos || []) {
-      if (p.negocioId === businessId && p.estado !== 'ARCHIVADO') {
+      if (
+        p.negocioId === businessId &&
+        p.estado !== 'ARCHIVADO' &&
+        window.BusinessCatalogDomain.tracked(p)
+      ) {
         try {
           inventoryValue += product(p.stock ?? 0, p.costoUnitario ?? p.precioCompra ?? 0);
           if (Number(p.stock ?? 0) <= Number(p.stockMinimo ?? 0)) lowStockCount++;

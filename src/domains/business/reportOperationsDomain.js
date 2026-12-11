@@ -202,7 +202,9 @@
       }),
     ).sort(dateOrder);
     const inventory = map(
-      items('productos').filter((r) => r.estado !== 'ARCHIVADO'),
+      items('productos').filter(
+        (r) => r.estado !== 'ARCHIVADO' && window.BusinessCatalogDomain.tracked(r),
+      ),
       (r) => ({
         id: r.id,
         collection: 'productos',

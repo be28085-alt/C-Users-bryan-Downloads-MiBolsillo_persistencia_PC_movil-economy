@@ -174,6 +174,8 @@ El backend permanece bajo `scripts/`, fuera de `src/`, estilos y paquete Android
 
 ## Dependencias y crecimiento
 
+La Fase 1 de evolución añade `BusinessCatalogDomain` (tipos, costos, tarifas y efecto de inventario) y `BusinessCatalogValidation` (relaciones históricas y obligaciones), ambos puros y cargados en igual orden en PC, móvil y el validador privado. `BusinessCatalogView` comparte el formulario; no guarda por sí mismo. La colección compatible `productos` también representa servicios. Las líneas nuevas conservan clasificación y costo histórico; servicios no generan movimientos de existencias. Sus costos crean obligaciones identificadas en `gastosNegocio`, que no vuelven a computarse como gasto operativo al pagarse. Consulte [Fase 1 de evolución](FASE_1_EVOLUCION_2026-12-08.md).
+
 Desde fase 6, `FinanzasDecimal` aporta aritmética decimal pura con escala explícita a las reglas personales; ambas entradas lo cargan antes de los consumidores. No contiene SQL ni almacenamiento y no sustituye las escalas específicas de `InvoiceMoney`. Las herramientas de `scripts/persistence/` inspeccionan documentos sin normalizarlos y preparan migraciones explícitas; la composición HTTP no las importa ni crea un endpoint de diagnóstico. Consulte [integridad financiera](INTEGRIDAD_FINANCIERA.md) y [migraciones](MIGRACIONES.md).
 
 Las pruebas de arquitectura verifican imports CommonJS relativos resueltos y sin ciclos, backend sin presentación, repositorio sin HTTP, dominios sin DOM/transporte/WebStorage y ausencia de backend en scripts públicos. También verifican límites de los controladores y contrato de suscripción. No son un analizador completo de dependencias dinámicas ni una certificación de toda complejidad.

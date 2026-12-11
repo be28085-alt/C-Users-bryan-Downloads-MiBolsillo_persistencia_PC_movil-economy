@@ -19,7 +19,7 @@
     "test:trash:browser": "node tests/business-trash.browser.cjs",
     "test:production:browser": "node tests/production-expansion.browser.cjs",
     "test:business": "node --test tests/business-workspace.test.cjs",
-    "test:browser": "node tests/business-workspace.browser.cjs && node tests/invoicing.browser.cjs && node tests/business-reports.browser.cjs && node tests/inventory-unified.browser.cjs && node tests/product-measures.browser.cjs && node tests/business-expenses-unified.browser.cjs && node tests/business-recovery.browser.cjs",
+    "test:browser": "node tests/business-workspace.browser.cjs && node tests/invoicing.browser.cjs && node tests/business-reports.browser.cjs && node tests/inventory-unified.browser.cjs && node tests/product-measures.browser.cjs && node tests/business-expenses-unified.browser.cjs && node tests/business-recovery.browser.cjs && node tests/commercial-catalog.browser.cjs",
     "test:inventory:browser": "node tests/inventory-unified.browser.cjs",
     "test:product-measures:browser": "node tests/product-measures.browser.cjs",
     "build:android-web": "node scripts/build-android-web.cjs",

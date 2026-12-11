@@ -19,6 +19,7 @@
       let enAlerta = 0;
 
       (productos || []).forEach((p) => {
+        if (!window.BusinessCatalogDomain.tracked(p)) return;
         const stock = Math.max(Number(p.stock) || 0, 0);
         const costo = Number(p.costoUnitario) || Number(p.precioCompra) || 0;
         const minimo = Number(p.stockMinimo) || 0;
@@ -42,7 +43,9 @@
      */
     getAlertasStockBajo(productos = []) {
       if (!Array.isArray(productos)) return [];
-      return productos.filter((p) => Number(p.stock) <= Number(p.stockMinimo));
+      return productos.filter(
+        (p) => window.BusinessCatalogDomain.tracked(p) && Number(p.stock) <= Number(p.stockMinimo),
+      );
     },
 
     /**

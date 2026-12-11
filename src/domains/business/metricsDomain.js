@@ -20,7 +20,10 @@
       const D = window.BusinessReportsDomain;
       const r = D.build(datasets, negocioId, { period: filtroPeriodo });
       const products = (datasets.productos || []).filter(
-        (p) => p.negocioId === negocioId && p.estado !== 'ARCHIVADO',
+        (p) =>
+          p.negocioId === negocioId &&
+          p.estado !== 'ARCHIVADO' &&
+          window.BusinessCatalogDomain.tracked(p),
       );
       const inventory = products.reduce(
         (sum, p) => sum + D.product(p.stock || 0, p.costoUnitario ?? p.precioCompra ?? 0),

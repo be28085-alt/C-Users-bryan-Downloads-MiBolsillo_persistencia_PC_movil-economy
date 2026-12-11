@@ -4,7 +4,10 @@
   const state = () => window.Finanzas.state;
   const active = (key) =>
     (state()[key] || []).filter(
-      (r) => r.negocioId === state().negocioActivoId && r.estado !== 'ARCHIVADO',
+      (r) =>
+        r.negocioId === state().negocioActivoId &&
+        r.estado !== 'ARCHIVADO' &&
+        (key !== 'productos' || window.BusinessCatalogDomain.tracked(r)),
     );
   const value = (root, name) => root.querySelector(`[name="${name}"]`)?.value ?? '';
   const number = (value, money = false) =>
@@ -463,7 +466,7 @@
         ),
       ],
       api.button('+ Receta', 'form', 'data-kind="formula"', true) +
-        api.button('Exportar CSV', 'export'),
+        api.button('Descargar PDF', 'export'),
     )}</section>`;
   }
   /** Estimaciones actuales; los lotes y ventas mantienen su costo histórico confirmado. */
@@ -507,7 +510,7 @@
           true,
         ),
       ],
-      api.button('Exportar CSV', 'export'),
+      api.button('Descargar PDF', 'export'),
     )}</section>`;
     // El CSV conserva el desglose aunque esté plegado en la presentación.
     root._exportColumns.push(
@@ -568,7 +571,7 @@
         ),
       ],
       api.button('+ Orden de producción', 'form', 'data-kind="order"', true) +
-        api.button('Exportar informe CSV', 'export'),
+        api.button('Descargar PDF', 'export'),
     );
     const consumed = batches.flatMap((b) =>
       (b.costSnapshot?.materiales || []).map((l) => ({
@@ -708,7 +711,7 @@
     return (
       navigation +
       controls +
-      `<section class="bm-card"><h2>Rentabilidad real por producto</h2><p>${api.E(model.report.range.label)}. Ventas netas sin impuestos, después de descuentos. El costo corresponde al promedio confirmado al vender. Ordenadas de mayor a menor ganancia; las primeras y últimas muestran los extremos del período.</p>${api.list(root, rows, [api.col('Producto', (p) => p.nombre), api.col('Existencias', (p) => p.stock), api.col('Unidades vendidas', (p) => p.sold), api.col('Ventas netas', (p) => api.money(p.revenue)), api.col('Costo histórico', (p) => api.money(p.cost)), api.col('Ganancia bruta', (p) => api.money(p.gain)), api.col('Margen', (p) => (p.margin !== null ? p.margin + '%' : '—')), api.col('Resultado', (p) => (Number(p.gain) < 0 ? 'Pérdida' : Number(p.revenue) > 0 ? 'Rentable' : 'Sin ventas'))], api.button('Exportar CSV', 'export'))}</section>`
+      `<section class="bm-card"><h2>Rentabilidad real por producto</h2><p>${api.E(model.report.range.label)}. Ventas netas sin impuestos, después de descuentos. El costo corresponde al promedio confirmado al vender. Ordenadas de mayor a menor ganancia; las primeras y últimas muestran los extremos del período.</p>${api.list(root, rows, [api.col('Producto', (p) => p.nombre), api.col('Existencias', (p) => p.stock), api.col('Unidades vendidas', (p) => p.sold), api.col('Ventas netas', (p) => api.money(p.revenue)), api.col('Costo histórico', (p) => api.money(p.cost)), api.col('Ganancia bruta', (p) => api.money(p.gain)), api.col('Margen', (p) => (p.margin !== null ? p.margin + '%' : '—')), api.col('Resultado', (p) => (Number(p.gain) < 0 ? 'Pérdida' : Number(p.revenue) > 0 ? 'Rentable' : 'Sin ventas'))], api.button('Descargar PDF', 'export'))}</section>`
     );
   }
   window.BusinessProductionUI = {

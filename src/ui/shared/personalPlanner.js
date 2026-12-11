@@ -132,7 +132,7 @@
   }
   function controls(section) {
     const month = core().clavePeriodo();
-    return `<form data-personal-range="${section}" class="personal-range-toolbar" aria-label="Filtrar ${section === 'movements' ? 'movimientos' : 'informes'}"><div class="personal-range-fields"><label>Período<select name="mode"><option value="ACTUAL">Mes seleccionado</option><option value="MES">Otro mes</option><option value="SEMANA">Semana</option><option value="FECHAS">Intervalo de fechas</option><option value="TODOS">Todo el historial</option></select></label><label data-range-for="MES" hidden>Mes<input name="month" type="month" value="${month}"></label><label data-range-for="SEMANA" hidden>Semana<input name="week" type="week"></label><label data-range-for="FECHAS" hidden>Desde<input name="from" type="date"></label><label data-range-for="FECHAS" hidden>Hasta<input name="to" type="date"></label></div><div class="personal-range-actions"><button type="submit">Aplicar filtro</button><button type="button" data-range-export aria-label="Exportar consulta CSV">Exportar CSV</button></div><p role="status" data-range-status></p></form>`;
+    return `<form data-personal-range="${section}" class="personal-range-toolbar" aria-label="Filtrar ${section === 'movements' ? 'movimientos' : 'informes'}"><div class="personal-range-fields"><label>Período<select name="mode"><option value="ACTUAL">Mes seleccionado</option><option value="MES">Otro mes</option><option value="SEMANA">Semana</option><option value="FECHAS">Intervalo de fechas</option><option value="TODOS">Todo el historial</option></select></label><label data-range-for="MES" hidden>Mes<input name="month" type="month" value="${month}"></label><label data-range-for="SEMANA" hidden>Semana<input name="week" type="week"></label><label data-range-for="FECHAS" hidden>Desde<input name="from" type="date"></label><label data-range-for="FECHAS" hidden>Hasta<input name="to" type="date"></label></div><div class="personal-range-actions"><button type="submit">Aplicar filtro</button><button type="button" data-range-export aria-label="Descargar informe PDF">Descargar PDF</button></div><p role="status" data-range-status></p></form>`;
   }
   function syncCategories() {
     for (const id of ['selectMovCategory', 'mobileSelectCategory']) {
@@ -204,27 +204,8 @@
       const exportButton = event.target.closest('[data-range-export]');
       if (exportButton) {
         const section = exportButton.closest('form').dataset.personalRange;
-        const escape = (v) =>
-          '"' +
-          String(v ?? '')
-            .replace(/^[=+@-]/, "' $&")
-            .replace(/"/g, '""') +
-          '"';
-        const csv = [
-          ['Fecha', 'Tipo', 'Categoría', 'Concepto', 'Valor COP'],
-          ...movements(section).map((m) => [
-            m.fecha,
-            m.tipo,
-            core()
-              .getCategorias(true)
-              .gasto.find((c) => c.id === m.categoria)?.nombre || m.categoria,
-            m.concepto,
-            m.valor,
-          ]),
-        ]
-          .map((row) => row.map(escape).join(';'))
-          .join('\r\n');
-        window.FinanzasExportService.descargarCSV('consulta_personal.csv', csv);
+        const range = D().range(filters[section] || { mode: 'ACTUAL' }, core().state);
+        window.MonthlyPdf.open({ scope: 'personal', month: range.from?.slice(0, 7) });
       }
     });
   }

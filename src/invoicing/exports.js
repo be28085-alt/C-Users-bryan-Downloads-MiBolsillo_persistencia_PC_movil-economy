@@ -99,6 +99,7 @@
   }
   function pdf(doc, options = {}) {
     const receipt = options.receipt === true;
+    const report = options.report;
     // Small dependency-free PDF writer. ISO-8859-1 text maps to Helvetica WinAnsi for Spanish.
     const clean = (s) =>
       String(s ?? '')
@@ -137,12 +138,30 @@
       pages.push(commands);
       y = 720;
       commands.push('0.06 0.14 0.22 rg 0 754 595 88 re f');
-      drawText(38, 805, receipt ? 'Comprobante de venta' : kindLabel[doc.kind], 19, true, '1 1 1');
-      drawText(38, 780, doc.number || 'BORRADOR', 12, true, '0.5 0.9 0.8');
+      drawText(
+        38,
+        805,
+        report ? report.title : receipt ? 'Comprobante de venta' : kindLabel[doc.kind],
+        19,
+        true,
+        '1 1 1',
+      );
+      drawText(
+        38,
+        780,
+        report ? report.subtitle : doc.number || 'BORRADOR',
+        12,
+        true,
+        '0.5 0.9 0.8',
+      );
       drawText(
         38,
         740,
-        receipt ? 'COMPROBANTE INTERNO SIN VALIDEZ FISCAL' : 'SIMULACIÓN SIN VALIDEZ FISCAL',
+        report
+          ? 'INFORME MENSUAL · COP'
+          : receipt
+            ? 'COMPROBANTE INTERNO SIN VALIDEZ FISCAL'
+            : 'SIMULACIÓN SIN VALIDEZ FISCAL',
         13,
         true,
         '0.68 0.22 0.08',
@@ -150,13 +169,15 @@
       drawText(
         38,
         26,
-        `Gestor Financiero | ${receipt ? 'Comprobante interno' : 'Simulación interna'} | Página ${pages.length}`,
+        `Gestor Financiero | ${report ? 'Informe mensual' : receipt ? 'Comprobante interno' : 'Simulación interna'} | Página ${pages.length}`,
         9,
       );
       drawText(
         38,
         13,
-        'Sin CUFE/CUDE oficial, firma digital, numeración autorizada ni validación DIAN.',
+        report
+          ? 'Informe de consulta. No reemplaza un respaldo ni constituye una factura fiscal.'
+          : 'Sin CUFE/CUDE oficial, firma digital, numeración autorizada ni validación DIAN.',
         8,
       );
     }
@@ -172,88 +193,96 @@
       y -= 4;
     }
     page();
-    paragraph(`Emisor: ${doc.supplier.name}`, true);
-    paragraph(
-      `Identificación: ${doc.supplier.document || 'No configurada'} | ${doc.supplier.address}`,
-    );
-    paragraph(`Fecha: ${doc.date} | Vencimiento: ${doc.dueDate} | Estado: ${doc.status}`);
-    paragraph(`Cliente: ${doc.customer.name}`, true);
-    paragraph(`${doc.customer.documentType}: ${doc.customer.document} | ${doc.customer.email}`);
-    paragraph(`Dirección: ${doc.customer.address} | Teléfono: ${doc.customer.phone}`);
-    if (doc.originalNumber) paragraph(`Referencia: ${doc.originalNumber} | Motivo: ${doc.reason}`);
-    y -= 8;
-    function tableHeader() {
-      need(30);
-      commands.push(`0.9 0.94 0.95 rg 38 ${y - 7} 519 24 re f`);
-      ['Artículo', 'Cantidad', 'Precio', 'Desc.', 'Imp.', 'Total COP'].forEach((t, i) =>
-        drawText([43, 238, 300, 366, 426, 490][i], y, t, 9, true),
-      );
-      y -= 28;
-    }
-    tableHeader();
-    for (const l of doc.totals.lines) {
-      const description = wrap(l.description, 32),
-        height = Math.max(description.length * 13 + 20, 38);
-      if (y - height < 55) {
-        page();
-        tableHeader();
-      }
-      description.forEach((s, i) =>
-        drawText(43, y - i * 13, s, Math.min(9, 185 / (s.length * 0.8))),
-      );
-      [
-        displayQuantity(l),
-        displayAmount(l.unitPrice),
-        displayAmount(l.discount),
-        displayAmount(l.tax),
-        displayAmount(l.total),
-      ].forEach((t, i) =>
-        drawText([238, 300, 366, 426, 490][i], y, t, Math.min(8, 54 / (t.length * 0.58))),
-      );
-      y -= height;
-      commands.push(`0.83 0.87 0.89 RG 38 ${y + 12} m 557 ${y + 12} l S`);
-    }
-    need(130);
-    y -= 8;
-    for (const [label, value] of [
-      ['Bruto', doc.totals.gross],
-      ['Descuentos', doc.totals.discount],
-      ['Base', doc.totals.base],
-      ['Impuestos', doc.totals.tax],
-      ['TOTAL COP', doc.totals.total],
-    ]) {
-      const amount = displayAmount(value);
-      drawText(345, y, label, 11, true);
-      drawText(465, y, amount, Math.min(11, 90 / (amount.length * 0.6)), true);
-      y -= 20;
-    }
-    paragraph(`Pago: ${doc.paymentTerms} | Medio: ${doc.paymentMethod}`);
-    if (doc.notes) paragraph(`Observaciones: ${doc.notes}`);
-    paragraph('Redondeo HALF_UP por línea a 2 decimales. Cantidades y precios hasta 4 decimales.');
-    if (receipt) {
-      const amount = (value) => (/ COP$/.test(String(value)) ? value : displayMoney(value));
-      paragraph(`Pagado: ${amount(doc.paid)} | Saldo pendiente: ${amount(doc.balance)}`, true);
+    if (report) {
+      for (const line of report.lines) paragraph(line.text, line.bold);
     } else {
-      need(165);
-      const code = qr(doc),
-        count = code.getModuleCount(),
-        cell = 112 / (count + 8),
-        left = 38,
-        bottom = y - 125;
-      commands.push(`1 1 1 rg ${left} ${bottom} 112 112 re f`, '0 0 0 rg');
-      for (let row = 0; row < count; row++) {
-        for (let col = 0; col < count; col++) {
-          if (code.isDark(row, col)) {
-            commands.push(
-              `${(left + (col + 4) * cell).toFixed(3)} ${(bottom + (count - row + 3) * cell).toFixed(3)} ${(cell + 0.01).toFixed(3)} ${(cell + 0.01).toFixed(3)} re f`,
-            );
+      paragraph(`Emisor: ${doc.supplier.name}`, true);
+      paragraph(
+        `Identificación: ${doc.supplier.document || 'No configurada'} | ${doc.supplier.address}`,
+      );
+      paragraph(`Fecha: ${doc.date} | Vencimiento: ${doc.dueDate} | Estado: ${doc.status}`);
+      paragraph(`Cliente: ${doc.customer.name}`, true);
+      paragraph(`${doc.customer.documentType}: ${doc.customer.document} | ${doc.customer.email}`);
+      paragraph(`Dirección: ${doc.customer.address} | Teléfono: ${doc.customer.phone}`);
+      if (doc.originalNumber) {
+        paragraph(`Referencia: ${doc.originalNumber} | Motivo: ${doc.reason}`);
+      }
+      y -= 8;
+      function tableHeader() {
+        need(30);
+        commands.push(`0.9 0.94 0.95 rg 38 ${y - 7} 519 24 re f`);
+        ['Artículo', 'Cantidad', 'Precio', 'Desc.', 'Imp.', 'Total COP'].forEach((t, i) =>
+          drawText([43, 238, 300, 366, 426, 490][i], y, t, 9, true),
+        );
+        y -= 28;
+      }
+      tableHeader();
+      for (const l of doc.totals.lines) {
+        const description = wrap(l.description, 32),
+          height = Math.max(description.length * 13 + 20, 38);
+        if (y - height < 55) {
+          page();
+          tableHeader();
+        }
+        description.forEach((s, i) =>
+          drawText(43, y - i * 13, s, Math.min(9, 185 / (s.length * 0.8))),
+        );
+        [
+          displayQuantity(l),
+          displayAmount(l.unitPrice),
+          displayAmount(l.discount),
+          displayAmount(l.tax),
+          displayAmount(l.total),
+        ].forEach((t, i) =>
+          drawText([238, 300, 366, 426, 490][i], y, t, Math.min(8, 54 / (t.length * 0.58))),
+        );
+        y -= height;
+        commands.push(`0.83 0.87 0.89 RG 38 ${y + 12} m 557 ${y + 12} l S`);
+      }
+      need(130);
+      y -= 8;
+      for (const [label, value] of [
+        ['Bruto', doc.totals.gross],
+        ['Descuentos', doc.totals.discount],
+        ['Base', doc.totals.base],
+        ['Impuestos', doc.totals.tax],
+        ['TOTAL COP', doc.totals.total],
+      ]) {
+        const amount = displayAmount(value);
+        drawText(345, y, label, 11, true);
+        drawText(465, y, amount, Math.min(11, 90 / (amount.length * 0.6)), true);
+        y -= 20;
+      }
+      paragraph(`Pago: ${doc.paymentTerms} | Medio: ${doc.paymentMethod}`);
+      if (doc.notes) paragraph(`Observaciones: ${doc.notes}`);
+      paragraph(
+        'Redondeo HALF_UP por línea a 2 decimales. Cantidades y precios hasta 4 decimales.',
+      );
+      if (receipt) {
+        const amount = (value) => (/ COP$/.test(String(value)) ? value : displayMoney(value));
+        paragraph(`Pagado: ${amount(doc.paid)} | Saldo pendiente: ${amount(doc.balance)}`, true);
+      } else {
+        need(165);
+        const code = qr(doc),
+          count = code.getModuleCount(),
+          cell = 112 / (count + 8),
+          left = 38,
+          bottom = y - 125;
+        commands.push(`1 1 1 rg ${left} ${bottom} 112 112 re f`, '0 0 0 rg');
+        for (let row = 0; row < count; row++) {
+          for (let col = 0; col < count; col++) {
+            if (code.isDark(row, col)) {
+              commands.push(
+                `${(left + (col + 4) * cell).toFixed(3)} ${(bottom + (count - row + 3) * cell).toFixed(3)} ${(cell + 0.01).toFixed(3)} ${(cell + 0.01).toFixed(3)} re f`,
+              );
+            }
           }
         }
+        drawText(165, y - 25, 'QR DE CONSULTA INTERNA', 11, true);
+        drawText(165, y - 43, 'Requiere los datos locales y acceso al negocio.', 9);
+        drawText(165, y - 60, 'No corresponde a validación oficial de la DIAN.', 9);
+        wrap(doc.simulationId, 59).forEach((s, i) => drawText(165, y - 80 - i * 12, s, 8));
       }
-      drawText(165, y - 25, 'QR DE CONSULTA INTERNA', 11, true);
-      drawText(165, y - 43, 'Requiere los datos locales y acceso al negocio.', 9);
-      drawText(165, y - 60, 'No corresponde a validación oficial de la DIAN.', 9);
-      wrap(doc.simulationId, 59).forEach((s, i) => drawText(165, y - 80 - i * 12, s, 8));
     }
     // Object offsets count single-byte characters. Return Uint8Array, not a UTF-8 encoded string.
     const objects = [
@@ -292,6 +321,12 @@
     return Uint8Array.from(result, (c) => c.charCodeAt(0));
   }
   function download(doc, format) {
+    if (format === 'pdf') {
+      return window.PdfDownload.save(
+        pdf(doc),
+        `${doc.number || doc.simulationId}-SIN-VALIDEZ-FISCAL.pdf`,
+      );
+    }
     const data = format === 'pdf' ? pdf(doc) : xml(doc);
     const url = URL.createObjectURL(
       new Blob([data], {

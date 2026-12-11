@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="styles/backup-controls.css?v=20261123-5">
 <link rel="stylesheet" href="styles/formGuidance.css?v=20261125-5">
   <link rel="stylesheet" href="styles/personalPlanner.css">
+  <link rel="stylesheet" href="styles/monthlyPdf.css">
 </head>
  <body>
   <!-- CONTENEDOR PRINCIPAL: SIDEBAR + MAIN AREA -->
@@ -457,7 +458,7 @@
        </div>
        <div class="view-controls-bar">
         <button class="btn-pc-secondary" onclick="pcApp.imprimirPDF()">
-         📄 Imprimir / PDF
+         📄 Descargar PDF
         </button>
         <button class="btn-pc-primary" onclick="pcApp.openModalNuevoMovimiento()">
          + Nuevo movimiento
@@ -1120,7 +1121,7 @@
        </div>
        <div class="view-controls-bar">
         <button class="btn-pc-primary" onclick="pcApp.imprimirPDF()">
-         Imprimir / PDF
+         Descargar PDF
         </button>
        </div>
       </div>
@@ -1841,6 +1842,8 @@
   </script>
   <script src="src/domains/business/reportPreferences.js?v=20261125-1"></script>
   <script src="src/invoicing/money.js?v=20261109-1"></script>
+  <script src="src/domains/business/catalogDomain.js"></script>
+  <script src="src/domains/business/catalogValidation.js"></script>
   <script src="src/domains/business/productionCostDomain.js"></script>
   <script src="src/domains/business/businessSchema.js?v=20261110-2"></script>
   <script src="src/storage/migrations.js?v=20261109-3"></script>
@@ -1897,6 +1900,7 @@
   <script src="src/storage/businessRepository.js?v=20261123-5"></script>
   <script src="src/invoicing/repository.js?v=20261109-3"></script>
   <script src="src/invoicing/service.js?v=20261109-3"></script>
+  <script src="src/ui/shared/pdfDownload.js"></script>
   <script src="src/invoicing/exports.js?v=20261125-2"></script>
   <script src="src/invoicing/ui.js?v=20261125-7"></script>
   <script src="src/domains/business/productionCommands.js"></script>
@@ -1905,11 +1909,13 @@
   <script src="src/domains/business/reportOperationsDomain.js?v=20261125-2"></script>
   <script src="src/domains/business/reportsDomain.js?v=20261110-2"></script>
   <script src="src/ui/views/business/businessReportOperationsView.js?v=20261125-1"></script>
+  <script src="src/ui/shared/monthlyPdf.js"></script>
   <script src="src/ui/views/business/businessReportsView.js?v=20261125-2"></script>
   <script src="src/domains/business/readModel.js?v=20261109-3"></script>
   <script src="src/domains/business/workspaceMetrics.js?v=20261110-3"></script>
   <script src="src/ui/views/business/businessProductionView.js"></script>
   <script src="src/ui/views/business/businessWorkspaceScreens.js?v=20261125-8"></script>
+  <script src="src/ui/views/business/catalogView.js"></script>
   <script src="src/ui/views/business/businessWorkspace.js?v=20261125-8"></script>
   <script src="src/ui/shared/personalMovementEditor.js?v=20261123-5"></script>
   <script src="src/ui/shared/accountSession.js"></script>

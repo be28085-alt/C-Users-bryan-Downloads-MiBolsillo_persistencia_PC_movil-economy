@@ -156,7 +156,7 @@
     function inventory(root, m) {
       const x = window.BusinessWorkspaceMetrics.build(m);
       const quantities = new Map();
-      for (const product of m.products) {
+      for (const product of m.products.filter(window.BusinessCatalogDomain.tracked)) {
         const unit = window.BusinessProductUnits.normalize(product.unidadMedida);
         quantities.set(
           unit,
@@ -207,19 +207,22 @@
             col('Producto', (r) => r.nombre),
             col('SKU / tipo', (r) => `${r.sku || '—'} · ${r.tipo || 'PRODUCTO'}`),
             col('Existencias', (r) =>
-              window.BusinessProductUnits.formatQuantity(r.stock, r.unidadMedida),
+              window.BusinessCatalogDomain.tracked(r)
+                ? window.BusinessProductUnits.formatQuantity(r.stock, r.unidadMedida)
+                : 'Sin inventario',
             ),
             col('Costo unitario', (r) => money(r.costoUnitario)),
             col('Precio de venta', (r) => money(r.precioVenta)),
             col(
               'Estado',
               (r) =>
-                `<span class="bm-badge ${r.estado === 'ARCHIVADO' ? 'bm-muted-badge' : Number(r.stock) <= Number(r.stockMinimo || 0) ? 'bm-warning-badge' : ''}">${r.estado === 'ARCHIVADO' ? 'Archivado' : Number(r.stock) <= Number(r.stockMinimo || 0) ? 'Inventario bajo' : 'Disponible'}</span>`,
+                `<span class="bm-badge ${r.estado === 'ARCHIVADO' ? 'bm-muted-badge' : window.BusinessCatalogDomain.tracked(r) && Number(r.stock) <= Number(r.stockMinimo || 0) ? 'bm-warning-badge' : ''}">${r.estado === 'ARCHIVADO' ? 'Archivado' : !window.BusinessCatalogDomain.tracked(r) ? 'Sin inventario' : Number(r.stock) <= Number(r.stockMinimo || 0) ? 'Inventario bajo' : 'Disponible'}</span>`,
               true,
             ),
             col('Acciones', (r) => catalogActions(r, 'productos', 'product', true), true),
           ],
           button('+ Producto', 'form', 'data-kind="purchase"', true) +
+            button('+ Servicio', 'form', 'data-kind="product" data-catalog-type="SERVICIO"') +
             link('Compras y proveedores →', 'reports', 'purchases'),
         )
       );
@@ -423,13 +426,20 @@
           [
             col('Producto', (r) => r.nombre),
             col('SKU', (r) => r.sku || '—'),
+            col('Costo operativo del servicio / unidad', (r) =>
+              r.tipo === 'SERVICIO' ? money(r.costoOperativo) : '—',
+            ),
             col('Materiales por unidad', (r) =>
               production.get(r.id)?.materials === '—'
                 ? '—'
                 : money(production.get(r.id)?.materials),
             ),
             col('Mano de obra por unidad', (r) =>
-              production.get(r.id)?.labor === '—' ? '—' : money(production.get(r.id)?.labor),
+              r.tipo === 'SERVICIO'
+                ? money(r.costoManoObra)
+                : production.get(r.id)?.labor === '—'
+                  ? '—'
+                  : money(production.get(r.id)?.labor),
             ),
             col('Adicionales por unidad', (r) =>
               production.get(r.id)?.extras === '—' ? '—' : money(production.get(r.id)?.extras),
@@ -443,7 +453,11 @@
             col('Costo promedio confirmado', (r) => money(r.costoUnitario)),
             col('Precio de venta', (r) => money(r.precioVenta)),
             col('Utilidad por unidad', (r) => money(r.unitProfit)),
-            col('Margen', (r) => `${r.margin} %`),
+            col('Margen sobre venta', (r) => `${r.margin} %`),
+            col('Ganancia sobre costo', (r) => {
+              const value = window.BusinessCatalogDomain.profitability(r).gananciaSobreCosto;
+              return value === null ? '—' : `${value} %`;
+            }),
             col('Existencias', (r) =>
               window.BusinessProductUnits.formatQuantity(r.stock, r.unidadMedida),
             ),
@@ -519,7 +533,11 @@
           ...r,
           collection: 'gastosNegocio',
           kind: 'expense',
-          movementType: r.esCostoProduccion ? 'Costo de fabricación' : 'Gasto',
+          movementType: r.esCostoProduccion
+            ? 'Costo de fabricación'
+            : r.esCostoServicio
+              ? 'Costo de servicio'
+              : 'Gasto',
         })),
         ...m.incomes.map((r) => ({
           ...r,
@@ -567,7 +585,7 @@
           col(
             'Acciones',
             (r) =>
-              `<div class="bm-row-actions">${action('Consultar', 'detail', r.collection, r.id)}${r.estado !== 'ANULADA' && !r.esCostoProduccion ? action('Editar', 'form', r.collection, r.id, r.kind) + action('Anular', 'cancel', r.collection, r.id) : ''}</div>`,
+              `<div class="bm-row-actions">${action('Consultar', 'detail', r.collection, r.id)}${r.estado !== 'ANULADA' && !r.esCostoProduccion && !r.esCostoServicio ? action('Editar', 'form', r.collection, r.id, r.kind) + action('Anular', 'cancel', r.collection, r.id) : ''}</div>`,
             true,
           ),
         ],

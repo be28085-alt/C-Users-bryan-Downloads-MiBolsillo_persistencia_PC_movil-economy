@@ -104,6 +104,9 @@
         const p = service.core.state.productos.find((p) => p.id === event.target.value);
         const row = event.target.closest('.inv-line');
         row.querySelector('[name="unitPrice"]').value = moneyInput(p?.precioVenta || '0');
+        row.querySelector('[name="unitPrice"]').readOnly = !(
+          p?.tipo === 'SERVICIO' && p.modalidadPrecio === 'VARIABLE'
+        );
         row.querySelector('[name="quantity"]').closest('label').firstChild.textContent =
           `Cantidad (${unitSymbol(p?.unidadMedida)})`;
         row.querySelector('[name="unitPrice"]').closest('label').firstChild.textContent =
@@ -219,7 +222,7 @@
     const productId = l.productId || first?.id;
     const selectedProduct = products.find((p) => p.id === productId);
     const taxValue = `${l.taxKind || 'IVA'}:${l.taxRate !== undefined ? Number(l.taxRate) : 19}`;
-    return `<div class="inv-line">${adjustment ? field('Descripción del ajuste', 'description', l.description || 'Ajuste comercial', 'required maxlength="200"') : `<label>Producto<select name="productId" required>${products.map((p) => option(p.id, `${p.nombre} · stock ${p.stock}`, productId)).join('')}</select></label>`}${field('Cantidad (' + unitSymbol(l.unit || selectedProduct?.unidadMedida) + ')', 'quantity', l.quantity || '1', 'required inputmode="decimal"')}${field('Precio COP / ' + unitSymbol(l.unit || selectedProduct?.unidadMedida), 'unitPrice', moneyInput(adjustment ? (l.unitPrice ?? '0') : (selectedProduct?.precioVenta ?? '0')), `required inputmode="decimal" ${adjustment ? '' : 'readonly'}`)}${field('Descuento %', 'discountPercent', l.discountPercent ?? '', 'inputmode="decimal"')}<label>Impuesto<select name="tax">${[
+    return `<div class="inv-line">${adjustment ? field('Descripción del ajuste', 'description', l.description || 'Ajuste comercial', 'required maxlength="200"') : `<label>Producto o servicio<select name="productId" required>${products.map((p) => option(p.id, `${p.nombre}${window.BusinessCatalogDomain.tracked(p) ? ' · stock ' + p.stock : ' · servicio / sin inventario'}`, productId)).join('')}</select></label>`}${field('Cantidad (' + unitSymbol(l.unit || selectedProduct?.unidadMedida) + ')', 'quantity', l.quantity || '1', 'required inputmode="decimal"')}${field('Precio COP / ' + unitSymbol(l.unit || selectedProduct?.unidadMedida), 'unitPrice', moneyInput(adjustment ? (l.unitPrice ?? '0') : (selectedProduct?.precioVenta ?? '0')), `required inputmode="decimal" ${adjustment || (selectedProduct?.tipo === 'SERVICIO' && selectedProduct.modalidadPrecio === 'VARIABLE') ? '' : 'readonly'}`)}${field('Descuento %', 'discountPercent', l.discountPercent ?? '', 'inputmode="decimal"')}<label>Impuesto<select name="tax">${[
       ['IVA:19', 'IVA 19%'],
       ['IVA:5', 'IVA 5%'],
       ['IVA:0', 'IVA 0%'],
@@ -284,7 +287,7 @@
         description: value('description'),
         quantity: window.FinanzasMoneyInputs.parseNumber(value('quantity')),
         unitPrice:
-          draft.kind === 'INVOICE'
+          draft.kind === 'INVOICE' && row.querySelector('[name="unitPrice"]').readOnly
             ? String(
                 service.core.getProductos().find((p) => p.id === value('productId'))?.precioVenta ??
                   0,
@@ -319,8 +322,8 @@
       b.disabled = true;
     });
     try {
-      await operation();
-      message.textContent = '';
+      const result = await operation();
+      message.textContent = result?.message || '';
     } catch (e) {
       error(e);
     } finally {
@@ -374,7 +377,7 @@
       ) {
         body.insertAdjacentHTML(
           'afterbegin',
-          '<section class="inv-sale-complete"><strong>Venta registrada correctamente</strong><p>¿Quieres imprimir o descargar la factura?</p><button type="button" data-inv="close">Finalizar</button></section>',
+          '<section class="inv-sale-complete"><strong>Venta registrada correctamente</strong><p>Si vendiste servicios con costo, sus obligaciones están en Por pagar. Registra allí el pago para evitar duplicar gastos.</p><p>¿Quieres imprimir o descargar la factura?</p><button type="button" data-inv="close">Finalizar</button></section>',
         );
       }
     });
@@ -389,10 +392,10 @@
       (r) => r.saleId === sale?.id,
     );
     body.innerHTML = `${buttons()}<div class="inv-document-head"><div><p>${E(window.InvoiceExports.kindLabel[d.kind])}</p><h2>${E(d.number || 'Borrador')}</h2><span class="inv-status ${d.status}">${E(labels[d.status])}</span><p>${E(d.customer.name)} · ${E(d.customer.documentType)} ${E(d.customer.document)}</p><p>${E(d.customer.address)} · ${E(d.customer.email)}</p><p>${E(d.date)} · Total histórico: <strong>${E(money(d.totals.total))}</strong></p>${d.originalId ? `<button type="button" data-inv="detail" data-id="${E(d.originalId)}">Consultar factura original ${E(d.originalNumber)}</button><p>${E(d.reason)}</p>` : ''}${sale ? `<p>Valor ajustado: ${E(money(Number(sale.total).toFixed(2)))} · Por cobrar: ${E(money(Number(sale.saldoPendiente).toFixed(2)))}</p>` : ''}${refunds.length ? `<p>Devoluciones registradas: ${E(money(window.InvoiceMoney.decimal(refunds.reduce((s, r) => s + window.InvoiceMoney.units(r.amount), 0n))))}</p>` : ''}</div><div class="inv-qr">${window.InvoiceExports.qr(d).createSvgTag({ cellSize: 3, margin: 12, scalable: true })}<a href="${E(window.InvoiceExports.consultationUrl(d))}">Consulta interna</a><small>Requiere acceso y datos en este navegador.</small></div></div>
-      ${d.validation?.errors?.length ? `<p class="inv-warning">${d.validation.errors.map(E).join('<br>')}</p>` : ''}<div class="inv-actions">${['BORRADOR', 'RECHAZADA_INTERNA'].includes(d.status) ? '<button type="button" data-inv="edit">Editar borrador</button>' : ''}${['BORRADOR', 'RECHAZADA_INTERNA', 'EN_VALIDACION_SIMULADA'].includes(d.status) ? '<button type="button" class="inv-primary" data-inv="validate">Validar / reintentar simulación</button>' : ''}<button type="button" data-inv="print">Imprimir factura</button><button type="button" data-inv="pdf">Descargar PDF</button><button type="button" data-inv="xml">XML experimental UBL 2.1</button>${d.kind === 'INVOICE' && d.status === 'VALIDADA_INTERNA' ? '<button type="button" data-inv="credit">Nota crédito</button><button type="button" data-inv="debit">Nota débito</button><button type="button" data-inv="cancel-invoice">Anular mediante nota crédito total</button>' : ''}</div>
+      ${d.validation?.errors?.length ? `<p class="inv-warning">${d.validation.errors.map(E).join('<br>')}</p>` : ''}<div class="inv-actions">${['BORRADOR', 'RECHAZADA_INTERNA'].includes(d.status) ? '<button type="button" data-inv="edit">Editar borrador</button>' : ''}${['BORRADOR', 'RECHAZADA_INTERNA', 'EN_VALIDACION_SIMULADA'].includes(d.status) ? '<button type="button" class="inv-primary" data-inv="validate">Validar / reintentar simulación</button>' : ''}<button type="button" data-inv="print">Imprimir factura</button><button type="button" data-inv="pdf">Descargar PDF</button>${d.kind === 'INVOICE' && d.status === 'VALIDADA_INTERNA' ? '<button type="button" data-inv="credit">Nota crédito</button><button type="button" data-inv="debit">Nota débito</button><button type="button" data-inv="cancel-invoice">Anular mediante nota crédito total</button>' : ''}</div>
       <div class="inv-table-wrap"><table><caption>Detalle histórico</caption><thead><tr><th>Artículo</th><th>Cantidad</th><th>Precio</th><th>Descuento</th><th>Impuesto</th><th>Total</th></tr></thead><tbody>${d.totals.lines.map((l) => `<tr><td>${E(l.description)}</td><td>${E(quantity(l.quantity))} ${E(unitSymbol(l.unit))}</td><td>${E(money(l.unitPrice))}</td><td>${E(money(l.discount))}</td><td>${E(l.taxKind)} ${E(l.taxRate)}% · ${E(money(l.tax))}</td><td>${E(money(l.total))}</td></tr>`).join('')}</tbody></table></div>
       ${sale?.saldoPendiente > 0 && d.status === 'VALIDADA_INTERNA' ? `<form id="inv-payment"><fieldset><legend>Registrar cobro</legend><div class="inv-grid">${field('Valor del abono COP', 'amount', '', 'required inputmode="decimal"')}<label>Medio<select name="method">${['Efectivo', 'Transferencia', 'Tarjeta', 'Otro'].map((m) => option(m, m, d.paymentMethod)).join('')}</select></label><button class="inv-primary">Registrar pago</button></div></fieldset></form>` : ''}
-      <details><summary>Auditoría · ${audit.length} eventos</summary><ol>${audit.map((a) => `<li>${E(a.at)} · ${E(a.action)} · ${E(a.actor)} ${E(a.detail)}</li>`).join('')}</ol></details><p class="inv-muted">ID interno: ${E(d.simulationId)}<br>XML experimental, sin comprobación XSD ni conformidad DIAN. No incluye CUFE/CUDE, firma o autorización oficial.</p>`;
+      <details><summary>Auditoría · ${audit.length} eventos</summary><ol>${audit.map((a) => `<li>${E(a.at)} · ${E(a.action)} · ${E(a.actor)} ${E(a.detail)}</li>`).join('')}</ol></details><p class="inv-muted">ID interno: ${E(d.simulationId)}<br>Documento de consulta interna, sin conformidad DIAN. No incluye CUFE/CUDE, firma o autorización oficial.</p>`;
     const payment = body.querySelector('#inv-payment');
     if (payment) payment.dataset.operationKey = key();
   }
@@ -457,8 +460,11 @@
         button.closest('.inv-line').remove();
         preview();
       } else if (action === 'print') printInvoice();
-      else if (action === 'pdf' || action === 'xml') {
-        window.InvoiceExports.download(service.get(selectedId), action);
+      else if (action === 'pdf') {
+        run(async () => {
+          const result = await window.InvoiceExports.download(service.get(selectedId), 'pdf');
+          return result;
+        });
       } else if (action === 'validate') {
         const current = selectedId;
         run(async () => {

@@ -378,56 +378,67 @@ const server = http.createServer((req, res) => {
         ),
       );
       assert.match(csv, /"Ingresos totales";"5200000.00"/);
-      await page.evaluate(() => {
-        const original = window.open.bind(window);
-        window.open = (...args) => {
-          const p = original(...args);
-          if (p) {
-            p.print = () => {
-              p.__reportPrinted = true;
-            };
-          }
-          return p;
-        };
-      });
-      const popupPromise = page.waitForEvent('popup');
       await report.locator('[data-report-action="print"]').click();
-      const popup = await popupPromise;
-      await popup.waitForLoadState();
-      try {
-        await popup.waitForFunction(() => window.__reportPrinted === true, null, { timeout: 5000 });
-      } catch (e) {
-        console.error(
-          await popup.evaluate(() => ({
-            ready: document.readyState,
-            print: window.print.toString(),
-            body: document.body.innerText.slice(0, 200),
-            styleCount: document.styleSheets.length,
-            url: location.href,
-          })),
+      const pdfDialog = page.locator('.monthly-pdf-dialog[open]');
+      await pdfDialog.waitFor();
+      assert.equal(await pdfDialog.locator('[name="month"]').inputValue(), '2026-10');
+      await pdfDialog.locator('[name="section"]').selectOption('sales');
+      const downloadPromise = page.waitForEvent('download');
+      await pdfDialog.locator('[type="submit"]').click();
+      const download = await downloadPromise;
+      const pdfPath = path.join(output, 'monthly-sales-' + name + '-' + width + '.pdf');
+      await download.saveAs(pdfPath);
+      const pdfText = fs.readFileSync(pdfPath).toString('latin1');
+      assert.match(pdfText, /octubre de 2026/);
+      assert.match(pdfText, /2026-10-31/);
+      assert.match(pdfText, /5\.200\.000/);
+      assert.doesNotMatch(
+        pdfText,
+        /2026-11-09|Detalle de gastos y pagos al personal|Evolución mensual/,
+      );
+      await page.waitForFunction(() =>
+        document.querySelector('[data-pdf-status]').textContent.includes('solicitada'),
+      );
+      assert.equal(await pdfDialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
+      await pdfDialog.screenshot({
+        path: path.join(output, 'monthly-dialog-' + name + '-' + width + '.png'),
+      });
+      await pdfDialog.locator('[name="month"]').fill('2026-11');
+      await pdfDialog.locator('[name="section"]').selectOption('overview');
+      const summaryPromise = page.waitForEvent('download');
+      await pdfDialog.locator('[type="submit"]').click();
+      const summaryDownload = await summaryPromise;
+      const summaryPath = path.join(output, 'monthly-summary-' + name + '-' + width + '.pdf');
+      await summaryDownload.saveAs(summaryPath);
+      const summaryText = fs.readFileSync(summaryPath).toString('latin1');
+      assert.match(summaryText, /noviembre de 2026/);
+      assert.match(summaryText, /7\.000\.000/);
+      assert.match(summaryText, /5\.000\.000/);
+      assert.doesNotMatch(summaryText, /octubre de 2026|2026-10-31/);
+      await pdfDialog.locator('[data-pdf-close]').click();
+      if (width === 320) {
+        await page.evaluate(() => {
+          window.Capacitor = {
+            isNativePlatform: () => true,
+            registerPlugin: () => ({
+              savePDF: async () => {
+                throw new Error('Fallo nativo simulado');
+              },
+            }),
+          };
+        });
+        await report.locator('[data-report-action="print"]').click();
+        await pdfDialog.locator('[type="submit"]').click();
+        await page.waitForFunction(
+          () => document.querySelector('[data-pdf-status]').textContent === 'Fallo nativo simulado',
         );
-        throw e;
-      }
-      assert.match(await popup.locator('body').innerText(), /octubre de 2026/);
-      assert.notEqual(
-        await popup.locator('.br-hero').evaluate((el) => getComputedStyle(el).backgroundImage),
-        'none',
-        'print CSS must be applied',
-      );
-      assert.equal(await popup.locator('[data-report-action]').count(), 0);
-      assert.equal(await popup.locator('[data-report-detail="sales"] tbody tr').count(), 1);
-      assert.match(
-        await popup.locator('body').innerText(),
-        /Detalle de gastos y pagos al personal/,
-      );
-      if (name === 'desktop.html' && width === 1366) {
-        await popup.pdf({
-          path: path.join(output, 'business-report.pdf'),
-          format: 'A4',
-          printBackground: true,
+        assert.equal(await pdfDialog.locator('[type="submit"]').isEnabled(), true);
+        await pdfDialog.locator('[data-pdf-close]').click();
+        await page.evaluate(() => {
+          delete window.Capacitor;
         });
       }
-      await popup.close();
+
       await report.locator('[data-report-period]').selectOption('MES_ACTUAL');
       assert.equal(await page.evaluate(() => JSON.stringify(Finanzas.state)), dataBefore);
       await report.locator('.br-detail-grid').scrollIntoViewIfNeeded();
@@ -512,7 +523,7 @@ const server = http.createServer((req, res) => {
       assert.deepEqual(errors, []);
       await context.close();
       console.log(
-        `PASS ${name} ${width}px: indicators, offline charts, periods, CSV, print, state isolation, responsive layout`,
+        `PASS ${name} ${width}px: indicators, offline charts, periods, internal CSV compatibility, monthly PDF, state isolation, responsive layout`,
       );
     }
     assert.ok(results.every((values) => JSON.stringify(values) === JSON.stringify(results[0])));

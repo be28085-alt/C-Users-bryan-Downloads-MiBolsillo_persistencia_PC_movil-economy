@@ -63,12 +63,9 @@ let browser, server;
     await card.locator('[data-backup="create"]').click();
     await card.locator('.backup-notice').filter({ hasText: 'Respaldo local creado' }).waitFor();
     const selected = await card.locator('select').inputValue();
-    const download = page.waitForEvent('download');
-    await card.locator('[data-backup="download"]').click();
-    const file = await download,
-      filename = path.join(output, `${mobile ? 'mobile' : 'pc'}-backup.json`);
-    await file.saveAs(filename);
-    assert.equal(JSON.parse(fs.readFileSync(filename, 'utf8')).owner.email, identity.user.email);
+    assert.equal(await card.locator('[data-backup="download"], [data-backup="file"]').count(), 0);
+    const backup = await context.request.get(origin + '/api/backups/' + selected);
+    assert.equal((await backup.json()).owner.email, identity.user.email);
     await setAmount(200);
     await card.locator('select').selectOption(selected);
     page.once('dialog', (dialog) => dialog.dismiss());
@@ -87,7 +84,7 @@ let browser, server;
     assert.deepEqual(errors, []);
     await context.close();
     console.log(
-      `PASS ${mobile ? 'mobile' : 'desktop'}: create, download, cancel, confirm restore and reload`,
+      `PASS ${mobile ? 'mobile' : 'desktop'}: create, server backup, no JSON controls, cancel, confirm restore and reload`,
     );
   }
   console.log('Artifacts: ' + output);

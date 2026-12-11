@@ -12,7 +12,7 @@
     const payables = [
       ...items('compras').map((r) => ({ ...r, collection: 'compras' })),
       ...items('gastosNegocio')
-        .filter((r) => r.proveedorId || r.esCostoProduccion)
+        .filter((r) => r.proveedorId || r.esCostoProduccion || r.esCostoServicio)
         .map((r) => ({ ...r, collection: 'gastosNegocio' })),
     ].filter((r) => r.estado !== 'ANULADA' && Number(r.saldoPendiente) > 0);
     const receivables = items('ventas').filter(
@@ -30,7 +30,10 @@
       receivables,
       payableTotal: total(payables),
       receivableTotal: total(receivables),
-      lowStock: products.filter((p) => Number(p.stock) <= Number(p.stockMinimo || 0)),
+      lowStock: products.filter(
+        (p) =>
+          window.BusinessCatalogDomain.tracked(p) && Number(p.stock) <= Number(p.stockMinimo || 0),
+      ),
       customers: items('clientes'),
       suppliers: items('proveedores'),
       employees: items('empleados'),

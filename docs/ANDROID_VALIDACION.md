@@ -1,5 +1,9 @@
 # Evidencia de preparación Android
 
+## Teléfono físico — 8 de diciembre de 2026
+
+APK de la Fase 1 compilada e instalada mediante actualización sobre Motorola edge 50 fusion, conservando firma y datos. Se ejecutaron 20 grupos funcionales aprobados y se confirmaron cuatro descargas canceladas (JSON/CSV/XML/PDF, sin archivos en Descargas). Registro, SQLite del servidor, finanzas personales, tres negocios, servicios/mixta, recuperación HTTP 503, restauración y cierre/reapertura fueron comprobados en el WebView del dispositivo. Esto no certifica todas las opciones; correo real y otras condiciones continúan pendientes. Véase [informe físico completo](PRUEBAS_TELEFONO_2026-12-08.md) para alcance, evidencia, incidencias del arnés y hallazgos.
+
 ## Correcciones de negocios — 7 de diciembre de 2026
 
 - Nueva APK `dist/apk/MiBolsillo-corregido-20261207.apk`, 4.667.114 bytes, SHA-256 `0fafc63989dead805d1c9635b61ef29f14f3e321d8e12714a9372e5f042fdd10`. Gradle aprobado en 1 min 47 s; certificado de depuración de Android Studio verificado. Se comprobaron dentro del ZIP el origen temporal vigente y los cambios de cronología y HTTP 429.

@@ -185,7 +185,7 @@
             )
             .join(
               '',
-            )}</select><button type="button" class="br-button-primary" data-report-action="print">Imprimir / PDF</button></div>`
+            )}</select><button type="button" class="br-button-primary" data-report-action="print">Descargar PDF</button></div>`
     }
       ${!printing && model.period === 'PERSONALIZADO' ? `<div class="br-date-range"><label>Desde<input type="date" data-report-from value="${E(model.range.from)}" required></label><label>Hasta<input type="date" data-report-to value="${E(model.range.to)}" required></label><button type="button" class="br-button-primary" data-report-action="range">Aplicar fechas</button></div>` : ''}
       <p class="br-feedback" role="status" aria-live="polite"></p>
@@ -210,7 +210,7 @@
       <div class="br-secondary-kpis br-activity-summary"><div><span>Ventas del período</span><strong data-report-value="salesCount">${t.salesCount}</strong></div><div><span>Ticket promedio de venta</span><strong>${E(money(t.ticket))}</strong></div></div>
       <div class="br-summary-grid br-financial-summary">${[
         ['Ventas netas', 'sales'],
-        ['Costo de productos vendidos', 'cogs'],
+        ['Costo de ventas', 'cogs'],
         ['Ganancia bruta de ventas', 'grossProfit'],
         ['Gastos del negocio', 'businessExpenses'],
         ['Pagos administrativos al personal', 'employeePayments'],
@@ -223,7 +223,7 @@
         .join('')}</div>
       <div class="br-chart-grid"><section class="br-card"><div class="br-card-heading"><div><h2>Evolución mensual</h2><p>Contexto: seis meses completos hasta ${E(model.monthly.at(-1).label)}</p></div><div class="br-chart-key"><span><i class="br-dot" style="background:var(--app-chart-sales, #39788d)"></i>Ventas netas</span><span><i class="br-dot" style="background:var(--app-chart-income, #267b70)"></i>Ingresos</span><span><i class="br-dot" style="background:var(--app-chart-expense, #b4494c)"></i>Costos y gastos</span></div></div>${bars(model, true)}<details class="br-monthly-data"><summary>Ver datos mensuales</summary><div class="br-table-wrap"><table><caption>Valores de la evolución mensual, en COP</caption><thead><tr><th scope="col">Mes</th><th scope="col">Ventas netas</th><th scope="col">Ingresos</th><th scope="col">Costos y gastos</th><th scope="col">Utilidad neta</th></tr></thead><tbody>${model.monthly.map((m) => `<tr><th scope="row">${E(m.label)}</th><td>${E(money(m.sales))}</td><td>${E(money(m.income))}</td><td>${E(money(m.expenses))}</td><td>${E(money(m.netProfit))}</td></tr>`).join('')}</tbody></table></div></details></section><section class="br-card"><div class="br-card-heading"><div><h2>¿En qué se va el dinero?</h2><p>Distribución de costos y gastos del período</p></div></div>${donut(model)}</section></div>
       <div class="br-detail-grid"><section class="br-card"><div class="br-card-heading"><div><h2>Desglose por categoría</h2><p>El impacto de cada rubro sobre tus costos y gastos</p></div></div><div class="br-table-wrap"><table class="br-categories"><thead><tr><th scope="col">Rubro</th><th scope="col">Total</th><th scope="col">Participación</th></tr></thead><tbody>${model.categories.map((c) => `<tr><th scope="row">${E(c.name)}</th><td>${E(money(c.amount))}</td><td><div class="br-share"><span class="br-track"><span style="width:${Math.min(c.percentage, 100)}%"></span></span><strong>${c.percentage.toFixed(1).replace('.', ',')}%</strong></div></td></tr>`).join('') || '<tr><td colspan="3">Sin costos ni gastos en el período seleccionado.</td></tr>'}</tbody>${model.categories.length ? `<tfoot><tr><th scope="row">Total</th><td>${E(money(t.expenses))}</td><td>100%</td></tr></tfoot>` : ''}</table></div></section>
-      <section class="br-card"><div class="br-card-heading"><div><h2>Estado de resultados</h2><p>De los ingresos a la utilidad neta</p></div></div><table class="br-results"><tbody>${line('Ventas netas', t.sales)}${line('Costo de productos vendidos', t.cogs, false, true)}${line('Ganancia bruta de ventas', t.grossProfit, true)}${line('Otros ingresos', t.otherIncome)}${line('Gastos del negocio', t.businessExpenses, false, true)}${line('Pagos administrativos al personal', t.employeePayments, false, true)}${line('Ganancia neta', t.netProfit, true)}</tbody></table><p class="br-results-note">Margen neto: <strong>${t.margin.toFixed(1).replace('.', ',')}%</strong></p></section></div>
+      <section class="br-card"><div class="br-card-heading"><div><h2>Estado de resultados</h2><p>De los ingresos a la utilidad neta</p></div></div><table class="br-results"><tbody>${line('Ventas netas', t.sales)}${line('Costo de ventas', t.cogs, false, true)}${Number(t.costServices) ? line('De ellos: servicios', t.costServices) : ''}${Number(t.costManufactured) ? line('De ellos: fabricación', t.costManufactured) : ''}${line('Ganancia bruta de ventas', t.grossProfit, true)}${line('Otros ingresos', t.otherIncome)}${line('Gastos del negocio', t.businessExpenses, false, true)}${line('Pagos administrativos al personal', t.employeePayments, false, true)}${line('Ganancia neta', t.netProfit, true)}</tbody></table><p class="br-results-note">Margen neto: <strong>${t.margin.toFixed(1).replace('.', ',')}%</strong></p></section></div>
       ${currentSituation(model)}
       <aside class="br-reading"><strong>Cómo leer tu informe</strong><p>Ganancia bruta = ventas netas − costo de los productos vendidos. Ganancia neta = ganancia bruta + otros ingresos − gastos del negocio − pagos administrativos al personal. Estos pagos no constituyen una liquidación legal de nómina.</p><p>Las compras de inventario no se descuentan nuevamente como gasto. Los cobros de cartera no se suman otra vez como ingresos. Las ventas actuales se muestran sin impuestos; los datos históricos conservan los importes disponibles. Las notas simuladas ajustan la venta en su fecha original.</p></aside></section>${panel('sales', operations.customers + details.sales)}${panel('expenses', details.expenses)}${panel('purchases', operations.purchases)}${panel('balances', operations.balances)}${panel('operations', operations.operations)}${panel('cash', (printing ? '' : currentSituation(model)) + operations.cash)}`;
   }
@@ -460,7 +460,10 @@
           else if (action === 'payment') window.BusinessUI.form('payment', id, collection);
           else if (action === 'cancel' && collection === 'compras') {
             window.BusinessUI.form('cancel', id, collection);
-          } else if (action === 'print') window.BusinessUI.printRecord(collection, id);
+          } else if (action === 'print') {
+            const result = await window.BusinessUI.printRecord(collection, id);
+            if (result?.message) root.querySelector('.br-feedback').textContent = result.message;
+          }
         } catch (e) {
           root.querySelector('.br-feedback').textContent = e.message;
         }
@@ -468,8 +471,7 @@
       }
       const button = event.target.closest('[data-report-action]');
       if (!button) return;
-      const root = button.closest('[data-business-report]'),
-        feedback = root.querySelector('.br-feedback');
+      const root = button.closest('[data-business-report]');
       try {
         const options = {
           period: root.dataset.reportPeriod,
@@ -492,43 +494,11 @@
           root.querySelector('[data-report-action="range"]').focus();
           return;
         }
-        if (button.dataset.reportAction === 'csv') {
-          window.FinanzasExportService.descargarCSV(
-            `informe_negocio_${model.business.id}_${model.period}_${model.today}.csv`,
-            csv(model),
-          );
-          feedback.textContent = 'Se descargó el informe del período seleccionado.';
-        } else {
-          const popup = window.open('', '_blank');
-          if (!popup) {
-            throw new Error(
-              'Permite abrir la ventana de impresión para guardar o imprimir el informe.',
-            );
-          }
-          // Incluye los imports ya cargados para conservar la paleta sin nuevas
-          // solicitudes ni rutas relativas rotas en la ventana de impresión.
-          const sheet = document.querySelector('link[href*="styles/businessReports.css"]')?.sheet;
-          const visited = new Set();
-          const inlineRules = (current) => {
-            if (!current || visited.has(current)) return '';
-            visited.add(current);
-            return Array.from(current.cssRules, (rule) =>
-              rule.styleSheet ? inlineRules(rule.styleSheet) : rule.cssText,
-            ).join('\n');
-          };
-          const cssText = inlineRules(sheet);
-          popup.document.open();
-          popup.document.write(printDocument(model, cssText));
-          popup.document.close();
-          popup.opener = null;
-          const print = () => {
-            popup.focus();
-            popup.print();
-          };
-          if (popup.document.readyState === 'complete') popup.setTimeout(print, 0);
-          else popup.addEventListener('load', print, { once: true });
-          feedback.textContent = 'En la ventana de impresión puedes elegir Guardar como PDF.';
-        }
+        window.MonthlyPdf.open({
+          scope: 'business',
+          section: root.dataset.reportSection || 'overview',
+          month: model.range.from?.slice(0, 7),
+        });
       } catch (e) {
         root.querySelector('.br-feedback').textContent = e.message;
       }

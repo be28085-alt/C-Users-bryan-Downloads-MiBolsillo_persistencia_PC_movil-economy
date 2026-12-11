@@ -1,5 +1,13 @@
 # Migraciones de persistencia
 
+## Fase 1 de evolución comercial — campos JSON compatibles
+
+No se cambió el esquema SQL ni `user_version` para productos/servicios/ventas mixtas. Los nuevos campos optativos viven en el documento existente por cuenta: `catalogVersion: 1` en elementos del catálogo y `commercialVersion: 1` en ventas nuevas. Tipos anteriores e IDs se conservan. La lectura no convierte ni reescribe registros históricos; la edición explícita de un elemento puede añadir los campos compatibles, bajo validación de su tipo e historial. Los servicios requieren una versión nueva del cliente y servidor: no prometer su edición en clientes antiguos.
+
+Antes de implementar se respaldaron fuentes/pruebas/documentación, con huellas, en la ruta indicada por `tmp/fase1-respaldo-actual.txt`. No hubo una intervención en la base financiera real. La reversión de fuentes es selectiva y exige revisar cambios posteriores. Si ya existen servicios o ventas mixtas reales, conservar exportación y respaldo consistente y revisar compatibilidad antes de volver a una versión anterior; no borrar ni reclasificar operaciones para permitir el retroceso. El [informe de Fase 1](FASE_1_EVOLUCION_2026-12-08.md) delimita la aceptación y la prueba sobre datos aislados.
+
+## Migraciones previas
+
 Las migraciones históricas se conservan: user_version 1 prepara app_state; user_version 2 añade cuentas, sesiones y estados; tablas posteriores de actividad, recibos, respaldos e importación se crean de forma aditiva. Las migraciones del documento cliente son distintas del esquema SQLite y permanecen en sus módulos actuales. No se modificaron versiones históricas ya aplicadas.
 
 La fase 6 prepara `006-001-document-integrity` en `scripts/persistence/schema-migrations.cjs`. Añade dos triggers para exigir que data sea objeto al insertar/actualizar user_states, un índice de retención de recibos y persistence_migrations(id, checksum, applied_at). El CHECK histórico tenía una comparación que puede resultar NULL y aceptar un sobre sin data; la API ya rechaza ese formato. Los triggers no reescriben registros y no se creó una cascada financiera.

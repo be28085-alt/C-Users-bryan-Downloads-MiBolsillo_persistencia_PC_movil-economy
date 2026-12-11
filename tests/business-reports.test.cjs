@@ -14,6 +14,8 @@ function context() {
   c.window = c;
   for (const f of [
     'src/utils/dates.js',
+    'src/invoicing/money.js',
+    'src/domains/business/catalogDomain.js',
     'src/utils/businessNumbers.js',
     'src/domains/business/productUnits.js',
     'src/domains/business/reportPreferences.js',

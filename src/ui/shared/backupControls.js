@@ -21,14 +21,14 @@
     card.className = 'backup-controls';
     card.setAttribute('aria-labelledby', 'backup-title');
     card.innerHTML = `<h2 id="backup-title">Respaldos</h2>
-      <p class="backup-description">Copias locales de tus datos confirmados. Respaldo automático cada 24 horas mientras el servidor esté abierto.</p>
+      <p class="backup-description">Copias de tus datos confirmados en el servidor de esta instalación. Respaldo automático cada 24 horas mientras el servidor esté abierto.</p>
       <div class="backup-actions"><button type="button" data-backup="create">Crear respaldo</button><button type="button" data-backup="refresh">Actualizar lista</button></div>
       <label class="backup-label" for="backup-select">Tus copias guardadas</label>
       <select id="backup-select" aria-label="Seleccionar respaldo"></select>
-      <div class="backup-actions"><button type="button" data-backup="download">Descargar copia</button><button type="button" data-backup="restore">Restaurar copia</button><button type="button" data-backup="file">Restaurar archivo JSON</button></div>
+      <div class="backup-actions"><button type="button" data-backup="restore">Restaurar copia</button></div>
       <input type="file" id="backup-file" accept=".json,application/json" hidden>
       <p class="backup-notice" role="status" aria-live="polite"></p>
-      <p class="backup-description">Descarga una copia y guárdala en otro disco o memoria USB para protegerte de la pérdida del equipo. No se envían datos a servicios externos.</p>`;
+      <p class="backup-description">Puedes restaurar las copias guardadas en este servidor. Los informes PDF son documentos de consulta y no sirven para restaurar datos.</p>`;
     host.appendChild(card);
     const select = card.querySelector('select'),
       file = card.querySelector('input'),

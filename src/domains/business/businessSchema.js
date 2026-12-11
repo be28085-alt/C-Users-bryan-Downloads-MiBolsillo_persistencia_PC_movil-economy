@@ -163,6 +163,7 @@
         }
       }
     }
+    window.BusinessCatalogDomain?.validate(state);
     window.BusinessProductionDomain?.validate(state);
     const ledger = state.businessLedger;
     if (

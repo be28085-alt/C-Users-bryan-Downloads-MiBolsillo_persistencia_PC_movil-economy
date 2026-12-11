@@ -175,6 +175,16 @@ El menú final se declara en `desktop.html`; móvil añade el panel en `mobile.h
 
 ## Verificación de correo
 
+## Catálogo y ventas mixtas — Fase 1 de evolución
+
+- `src/domains/business/catalogDomain.js`: tipos compatibles, costos de servicio, tarifas y clasificación histórica; usa la aritmética empresarial existente.
+- `src/domains/business/catalogValidation.js`: validación pura de catálogo, facturas, ventas y costos relacionados, con índices temporales. No es un repositorio ni conserva estado.
+- `src/ui/views/business/catalogView.js`: formulario compartido para productos, servicios, fabricados y materias primas.
+- `tests/commercial-catalog.test.cjs`: contratos nuevos, errores atómicos, historial, tarifas y precisión.
+- `tests/commercial-catalog.browser.cjs`: servicios y ventas mixtas en PC, tableta y móvil sobre SQLite ficticio; incluido en `npm run test:browser`.
+
+## Verificación de correo
+
 `scripts/email-delivery.cjs` adapta SMTP privado, `email-code-store.cjs` gestiona códigos/límites persistentes. Esquema explícito: `scripts/persistence/email-code-schema.cjs`. La vista compartida `accountAccess.js` integra registro y recuperación. Ver `VERIFICACION_CORREO.md`.
 
 `scripts/local-email-config.cjs` y `read-local-email-secret.ps1` conectan el arranque CLI/Qt con la activación privada y las claves DPAPI, sin migrar ni enviar correo al iniciar. `scripts/activate-email-schema.cjs` es la intervención administrativa explícita con respaldo, ensayo, recuperación y comparación de datos; no se importa desde el runtime ni sustituye la restricción de fase 6. `tests/email-activation.test.cjs` usa únicamente bases y claves ficticias.

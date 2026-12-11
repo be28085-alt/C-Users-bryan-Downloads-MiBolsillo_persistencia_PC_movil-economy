@@ -100,7 +100,9 @@
         'saldoPendiente',
       ),
       periodSales: model.sales.filter(within),
-      periodExpenses: model.expenses.filter((r) => !r.esCostoProduccion && within(r)),
+      periodExpenses: model.expenses.filter(
+        (r) => !r.esCostoProduccion && !r.esCostoServicio && within(r),
+      ),
       periodCash: model.cash.movimientosCaja.filter((r) => within(r)),
     };
   }

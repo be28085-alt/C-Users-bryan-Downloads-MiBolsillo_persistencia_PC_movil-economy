@@ -115,6 +115,7 @@
     };
   }
   function stock(state, p, delta, type, reason, referenceId, fecha = today()) {
+    window.BusinessCatalogDomain.assertInventory(p);
     const before = quantity(p.stock),
       next = before + delta;
     if (next < 0n) throw new Error(`Stock insuficiente para ${p.nombre}.`);
@@ -223,13 +224,14 @@
       sku,
       proveedorId,
       descripcion: text(data.descripcion),
-      tipo: data.tipo === 'MATERIA_PRIMA' ? 'MATERIA_PRIMA' : 'PRODUCTO',
       unidadMedida: window.BusinessProductUnits.normalize(data.unidadMedida ?? old?.unidadMedida),
       precioVenta: number(units(data.precioVenta, 4), 4),
       costoUnitario: number(units(data.costoUnitario ?? data.precioCompra, 4), 4),
       stockMinimo: number(quantity(data.stockMinimo), 4),
       estado: data.estado === 'ARCHIVADO' ? 'ARCHIVADO' : 'DISPONIBLE',
+      ...window.BusinessCatalogDomain.normalize(data, old),
     };
+    window.BusinessCatalogDomain.assertChange(state, old, values);
     if (old) {
       Object.assign(old, values, { revision: (old.revision || 0) + 1 });
       return result('productos', old);
@@ -338,13 +340,19 @@
     return M.calculate(
       (data.detalles || []).map((l) => {
         const p = find(state, 'productos', l.productoId);
+        if (purchase) window.BusinessCatalogDomain.assertInventory(p);
         return {
+          ...window.BusinessCatalogDomain.snapshot(p),
           productId: p.id,
           description: p.nombre,
           sku: p.sku || '',
           unit: p.unidadMedida,
           quantity: l.cantidad,
-          unitPrice: l.precioUnitario === undefined ? p.precioVenta : l.precioUnitario,
+          unitPrice: purchase
+            ? l.precioUnitario === undefined
+              ? p.precioVenta
+              : l.precioUnitario
+            : window.BusinessCatalogDomain.saleUnitPrice(p, l.precioUnitario),
           unitCost: purchase ? '0' : String(p.costoUnitario || 0),
           discountPercent: l.descuentoPorcentaje || '0',
           taxKind: l.tipoImpuesto || 'IVA',
@@ -424,6 +432,7 @@
       return { productId: id, beforeStock: item.stock, beforeCost: item.costoUnitario || 0 };
     });
     for (const l of totals.lines) {
+      if (!window.BusinessCatalogDomain.lineTracked(l)) continue;
       const item = find(state, 'productos', l.productId),
         q = quantity(l.quantity),
         old = quantity(item.stock),
@@ -470,6 +479,7 @@
     const totals = calculateLines(state, data),
       required = new Map();
     for (const l of totals.lines) {
+      if (!window.BusinessCatalogDomain.lineTracked(l)) continue;
       required.set(l.productId, (required.get(l.productId) || 0n) + quantity(l.quantity, true));
     }
     for (const [id, q] of required) {
@@ -491,6 +501,7 @@
     const v = record(state, {
       numeroFactura: `COMP-${String(f.sequences[sequenceKey]).padStart(6, '0')}`,
       tipoDocumento: 'COMPROBANTE_INTERNO',
+      commercialVersion: 1,
       clienteId: client.id,
       clienteNombre: client.nombre,
       clienteCedula: client.cedula,
@@ -509,6 +520,11 @@
       notas: text(data.notas),
       calculo: totals,
       detalles: totals.lines.map((l) => ({
+        itemType: l.itemType,
+        inventoryTracked: l.inventoryTracked,
+        costoOperativoUnitario: l.serviceOperatingUnitCost,
+        costoManoObraUnitario: l.serviceLaborUnitCost,
+        costoTotal: Number(l.cost),
         productoId: l.productId,
         productoNombre: l.description,
         cantidad: Number(l.quantity),
@@ -518,6 +534,7 @@
       })),
     });
     state.ventas.unshift(v);
+    window.BusinessCatalogDomain.postServiceCosts(state, v);
     for (const [id, q] of required) {
       stock(
         state,
@@ -538,7 +555,7 @@
   function movement(state, data, collection) {
     const old = data.id ? find(state, collection, data.id) : null;
     if (old) revision(old, data);
-    if (old?.esCostoProduccion) {
+    if (old?.esCostoProduccion || old?.esCostoServicio) {
       throw new Error('El costo del lote es histórico; registra sus pagos sin editarlo.');
     }
     if (old?.estado === 'ANULADA') throw new Error('No puede editar un movimiento anulado.');
@@ -607,9 +624,14 @@
       fecha = date(data.fecha);
     // La reversión pertenece al documento; no puede crear inventario antes de su origen.
     if (fecha < r.fecha) throw new Error('La anulación no puede ser anterior al documento.');
+    if (collection === 'ventas') window.BusinessCatalogDomain.cancelServiceCosts(state, r.id);
+    if (r.esCostoServicio) {
+      throw new Error('Anule o ajuste la venta vinculada al costo de servicio.');
+    }
     if (['ventas', 'compras'].includes(collection)) {
       const amounts = new Map();
       for (const l of r.detalles) {
+        if (!window.BusinessCatalogDomain.lineTracked(l)) continue;
         amounts.set(l.productoId, (amounts.get(l.productoId) || 0n) + quantity(l.cantidad));
       }
       for (const [id, q] of amounts) {
@@ -723,11 +745,13 @@
     if (old) revision(old, data);
     const target = find(state, 'productos', data.productoId),
       cantidadBase = number(quantity(data.cantidadBase, true), 4);
+    window.BusinessCatalogDomain.assertInventory(target);
     if (!Array.isArray(data.ingredientes) || !data.ingredientes.length) {
       throw new Error('Incluya ingredientes.');
     }
     const ingredients = data.ingredientes.map((i) => {
       const p = find(state, 'productos', i.materiaPrimaId);
+      window.BusinessCatalogDomain.assertInventory(p);
       if (p.id === target.id) throw new Error('Un producto no puede ser su propio insumo.');
       return {
         materiaPrimaId: p.id,

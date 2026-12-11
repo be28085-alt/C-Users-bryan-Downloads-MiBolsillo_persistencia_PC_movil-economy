@@ -39,8 +39,8 @@
       }
     };
     const backup = document.createElement('button');
-    backup.textContent = 'Descargar copia de lo visible';
-    backup.onclick = () => exports.descargarCopiaSeguridadJSON(window.Finanzas.state);
+    backup.textContent = 'Consultar informe PDF';
+    backup.onclick = () => window.MonthlyPdf.open();
     for (const button of [retry, backup]) {
       button.style.cssText =
         'padding:10px;margin:4px;border:1px solid currentColor;border-radius:6px;background:white;color:#332701;cursor:pointer';
@@ -83,15 +83,15 @@
       message.textContent =
         status.message ||
         (status.status === 'conflict'
-          ? 'Hay cambios de otra pestaña. Los cambios de esta ventana no se han guardado. Descarga una copia antes de recargar y revisar ambas versiones.'
+          ? 'Hay cambios de otra pestaña. Los cambios de esta ventana no se han guardado. Conserva los formularios abiertos antes de revisar ambas versiones.'
           : status.status === 'read-error'
-            ? 'No se pudieron leer los datos guardados. Se bloqueó la escritura para protegerlos. Descarga lo visible antes de revisar el almacenamiento o recargar.'
+            ? 'No se pudieron leer los datos guardados. Se bloqueó la escritura para protegerlos. Conserva esta ventana abierta mientras revisas el almacenamiento.'
             : !storage.hasPendingChanges()
               ? backend.mode === 'sqlite'
                 ? 'No se confirmó el guardado en SQLite. Conserva el formulario, revisa el servidor y vuelve a pulsar Guardar cuando se restablezca la conexión.'
                 : 'La operación no se guardó y no se aplicaron sus cambios. Libera espacio o habilita el almacenamiento y reintenta desde el formulario que quedó abierto.'
               : backend.mode === 'sqlite'
-                ? 'No se confirmó el guardado en SQLite. Conserva una copia de lo visible y comprueba el servidor local. Los cambios pendientes pueden perderse al cerrar. No vuelvas a registrar la operación.'
+                ? 'No se confirmó el guardado en SQLite. Conserva esta ventana abierta y comprueba el servidor. Los cambios pendientes pueden perderse al cerrar. No vuelvas a registrar la operación.'
                 : 'Los cambios están solo en memoria y se perderán al cerrar. Libera espacio o habilita el almacenamiento y pulsa Reintentar guardado. No vuelvas a registrar la operación.');
     }
     storage.subscribe((event) => {

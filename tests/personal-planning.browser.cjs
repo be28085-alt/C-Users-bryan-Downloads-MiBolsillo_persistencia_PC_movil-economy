@@ -182,9 +182,15 @@ async function run(page, context, origin, mobile) {
     await page.locator(mobile ? '#lblMobileReportExpense' : '#infKpiGastos').textContent(),
     /60/,
   );
-  const download = page.waitForEvent('download');
   await range.locator('[data-range-export]').click();
-  await (await download).saveAs(path.join(out, (mobile ? 'mobile' : 'pc') + '.csv'));
+  const pdfDialog = page.locator('.monthly-pdf-dialog[open]');
+  await pdfDialog.locator('[name="month"]').fill('2026-12');
+  const download = page.waitForEvent('download');
+  await pdfDialog.locator('[type="submit"]').click();
+  const filename = path.join(out, (mobile ? 'mobile' : 'pc') + '.pdf');
+  await (await download).saveAs(filename);
+  assert.match(fs.readFileSync(filename).toString('latin1'), /diciembre de 2026/);
+  await pdfDialog.locator('[data-pdf-close]').click();
   await page.evaluate(() => Finanzas.cambiarPeriodo(1));
   assert.equal(await page.evaluate(() => Finanzas.getPresupuestoPeriodo()), 280);
   assert.equal(await page.evaluate(() => Finanzas.calcTotalGastos()), 0);

@@ -92,6 +92,14 @@ Cada negocio mantiene sus propios clientes, proveedores, inventario y operacione
 
 ### Inventario y catálogo
 
+El catálogo también permite **Servicio** y **Producto fabricado**. Desde Inventario, pulsa **+ Servicio**; indica nombre, categoría, unidad de cobro, precio fijo o variable, costo operativo y mano de obra por unidad. Puedes añadir duración estimada y una unidad personalizada como hora, sesión o trabajo. Un servicio no pide stock y no genera movimientos de inventario.
+
+En Ventas puedes combinar productos y servicios. El precio de un servicio variable se acuerda en esa venta; el fijo usa la tarifa del catálogo. Cada venta conserva sus costos históricos. Los costos de servicio declarados crean obligaciones en **Por pagar**: registra allí el desembolso para no volver a crear el mismo costo como gasto independiente. La utilidad y la caja cambian por motivos diferentes.
+
+Los productos fabricados mantienen las recetas y lotes existentes. Fabricar con consumo de materias primas requiere control de inventario; fabricar por encargo sin existencias o gestionar horas reales por trabajo no se presenta como una orden de trabajo implementada en esta fase.
+
+### Productos físicos y materias primas
+
 En **Inventario** registra productos terminados y materias primas. Completa nombre, código/SKU si aplica, tipo, unidad, costo unitario, precio de venta, existencia mínima y proveedor asociado.
 
 Las unidades disponibles incluyen unidades, kg, g, l, ml, m, m², m³, piezas, paquetes, cajas y pares; también se puede indicar una unidad personalizada. La unidad solo etiqueta la cantidad: cambiarla no convierte el inventario existente.
@@ -121,7 +129,7 @@ En la lista de inventario puedes consultar o editar artículos, revisar existenc
 5. Revisa el total y confirma. La venta descuenta del inventario y, si queda saldo, crea una cuenta por cobrar.
 6. Desde la venta puedes consultar o imprimir el comprobante y registrar pagos posteriores.
 
-**Ejemplo:** vendes una piscina por `$15.000.000`, recibes `$5.000.000` de anticipo y acuerdas el saldo a crédito. Registra el producto y el anticipo en la venta: quedan `$10.000.000` en cartera. Cuando el cliente pague una parte, registra el pago desde la venta o desde **Gestión → Por cobrar**.
+**Ejemplo:** confirmas una venta de piscina por `$15.000.000`, registras un abono de `$5.000.000` y acuerdas el saldo a crédito: quedan `$10.000.000` en cartera. Cuando el cliente pague otra parte, registra el cobro desde la venta o desde **Gestión → Por cobrar**. Esto es un pago de una venta ya confirmada; los anticipos anteriores a una venta corresponden a una fase posterior.
 
 Una venta confirmada conserva su historial. Para corregir una venta normal, usa la acción de anulación y registra el motivo; no intentes borrar el documento. Si se trata de una factura simulada, las correcciones se tramitan mediante sus notas de ajuste.
 
@@ -131,7 +139,7 @@ Una venta confirmada conserva su historial. Para corregir una venta normal, usa 
 - **Ingresos** registra entradas que no provienen de una venta, como un ingreso adicional. No registres una venta también como ingreso adicional, porque duplicarías el resultado.
 - **Caja / flujo de efectivo** muestra cobros y pagos registrados, agrupados por período y medio de pago. No es una conciliación bancaria ni incluye un saldo bancario inicial.
 
-**Ejemplo:** registra `$80.000` de transporte como gasto. Si además recibes `$50.000` por un servicio ajeno a la venta de productos, regístralo como ingreso adicional. Los cobros de una venta se anotan como pagos de esa venta, no como ingreso adicional.
+**Ejemplo:** registra `$80.000` de transporte como gasto si no es un costo ya vinculado a una venta. Un servicio prestado se registra desde **Ventas**, incluso si no incluye productos. Los cobros se anotan como pagos de esa venta, sin repetirlos como ingreso adicional. Si el costo ya aparece como obligación del servicio, paga esa obligación en lugar de crear otro gasto.
 
 ### Empleados
 
